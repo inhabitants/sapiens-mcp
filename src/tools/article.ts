@@ -204,8 +204,9 @@ export async function article(args: ArticleArgs): Promise<any> {
     case "ensure_visuals": {
       // Gera banner / inline / conceptMap que estiverem faltando.
       // Idempotente: pula o que já existe. Custo MEDIDO num artigo pelado
-      // (11/ago/2026): ~2550 Sinapses = capa 450 + 2 inlines de 450 + mapa
-      // 1200. Com inlineCount=1 cai pra ~2100. Artigo que já tem parte dos
+      // (11/ago/2026) e reajustado no motor da casa (GPT 2.5 Flare, 28/11/2026):
+      // ~3150 Sinapses = capa 650 + 2 inlines de 650 + mapa 1200. Com
+      // inlineCount=1 cai pra ~2500. Artigo que já tem parte dos
       // visuais paga só o que faltar.
       //
       // ASSÍNCRONO (ago/2026): volta na hora com o plano da leva, porque as
