@@ -1,0 +1,77 @@
+# Publishes sapiens-mcp to npm with npm Trusted Publishing (OIDC): no npm token
+# lives anywhere, not here and not on the maintainer's machine.
+#
+# The release script builds, tests and packs the package, uploads the tarball to
+# the project's CDN and dispatches this workflow with the tarball URL and its
+# sha512 integrity. This job only checks that the tarball is the expected one
+# and publishes it. It builds nothing, which is why provenance is off: an
+# attestation would claim this run built the package, and it didn't.
+#
+# npm side (package settings, Trusted Publisher): GitHub Actions, user
+# "inhabitants", repository "sapiens-mcp", workflow "publish.yml", no
+# environment, direct `npm publish` allowed.
+name: publish
+run-name: "publish sapiens-mcp ${{ inputs.version }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (must match the tarball's package.json)"
+        required: true
+        type: string
+      tarball:
+        description: "URL of the npm pack tarball on https://sapiensinteticos.b-cdn.net/npm/"
+        required: true
+        type: string
+      integrity:
+        description: "sha512-<base64> of the tarball"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write # OIDC token exchanged with npm for a short-lived publish token
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Trusted publishing needs npm >= 11.5.1 and Node >= 22.14.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install -g npm@11 && npm --version
+
+      - name: Fetch and check the tarball
+        env:
+          VERSION: ${{ inputs.version }}
+          TARBALL: ${{ inputs.tarball }}
+          INTEGRITY: ${{ inputs.integrity }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad version: $VERSION"; exit 1; }
+          [[ "$TARBALL" =~ ^https://sapiensinteticos\.b-cdn\.net/npm/[A-Za-z0-9._-]+\.tgz$ ]] || { echo "::error::tarball must come from the project CDN: $TARBALL"; exit 1; }
+          [[ "$INTEGRITY" =~ ^sha512-[A-Za-z0-9+/]{86}==$ ]] || { echo "::error::integrity must be sha512-<base64>"; exit 1; }
+          curl -fsSL --retry 3 -o package.tgz "$TARBALL"
+          got="sha512-$(openssl dgst -sha512 -binary package.tgz | base64 -w0)"
+          [ "$got" = "$INTEGRITY" ] || { echo "::error::integrity mismatch (got $got)"; exit 1; }
+          tar -xzOf package.tgz package/package.json > manifest.json
+          name="$(node -p 'require("./manifest.json").name')"
+          ver="$(node -p 'require("./manifest.json").version')"
+          [ "$name" = "sapiens-mcp" ] || { echo "::error::tarball is $name, not sapiens-mcp"; exit 1; }
+          [ "$ver" = "$VERSION" ] || { echo "::error::tarball is $ver, not $VERSION"; exit 1; }
+          if [ "$(npm view "sapiens-mcp@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
+            echo "::error::sapiens-mcp@$VERSION is already on npm"; exit 1
+          fi
+          echo "sapiens-mcp@$VERSION, $(wc -c < package.tgz) bytes, integrity ok"
+
+      - name: Publish
+        env:
+          NPM_CONFIG_PROVENANCE: "false"
+        run: npm publish ./package.tgz --access public
