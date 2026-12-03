@@ -182,6 +182,7 @@ const CHANNELS = [
   "x-buffer-10",
   "x-buffer-11",
   "x-buffer-12",
+  "x-buffer-13",
   // Vagas numeradas de conta extra.
   "instagram-3",
   "instagram-4",
