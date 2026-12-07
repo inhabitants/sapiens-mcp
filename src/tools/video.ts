@@ -195,8 +195,8 @@ import { httpUrl } from "../schema.js";
  *                                   22/10/2026; o backend recusa antes de cobrar. O
  *                                   sucessor é o sapiens-video-omni-12.
  *   - sapiens-video-omni-11        Gemini Omni 1.1: saiu da prateleira em 05/11/2026. Pedido novo
- *                                   com o id roda no 1.2 (e é cobrado como ele); take antigo do
- *                                   1.1 continua no 1.1.
+ *                                   com o id roda no 1.2 (e é cobrado como ele); desde 03/12/2026
+ *                                   a continuação de take antigo do 1.1 também.
  *   - sapiens-video-omni-12        Gemini Omni 1.2: texto ou imagem -> vídeo de 4, 6, 8, 10, 12 ou 15s (sem
  *                                   durationSec, 10s), com áudio nativo embutido, em 360p, 720p,
  *                                   1080p ou 4k (preço por segundo: 1/3, 1x, 1,5x e 3x do 720p; sem

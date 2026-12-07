@@ -27,6 +27,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+// O ofício (o que faz a peça sair boa, igual em qualquer porta) abre as skills
+// imagem, video e musica. Ele mora em oficio.ts porque o site serve o mesmo
+// texto pra quem usa a API sem o connector: mexa lá, não aqui.
+import { OFICIOS } from "./oficio.js";
 
 export type SapiensSkill = {
   /** slug estável: entra na URI do resource e no arg `name` da tool. */
@@ -207,7 +211,9 @@ Acervo de outra pessoa você lê, mas só o que ela deixou público.
     title: "Música e efeito sonoro",
     description:
       "O fluxo de 4 passos do Musicator (create, lyrics, render, get) e a diferença entre música e efeito sonoro. Puxe ANTES de qualquer sapiens_musicator ou sapiens_stock_audio, pular passo sempre falha.",
-    body: `## Musicator: 4 passos, nesta ordem
+    body: `${OFICIOS.musica.body}
+
+## Musicator: 4 passos, nesta ordem
 
 1. **create**: exige \`title\` (>=3 chars) e \`context\` (>=20 chars, o tema/ângulo) e \`direction\` (gênero/mood). Custo 0. Devolve \`trackId\`.
 2. **lyrics**: passe \`trackId\` e \`context\` pra gravar a letra na track (300 Sinapses). Nunca chame lyrics sem title e context.
@@ -232,9 +238,9 @@ Pular pro lyrics ou render sem create, ou sem os campos, falha sempre. É o erro
 
 Depois de pronta: \`action=publish\` põe a faixa no Acervo da Comunidade (só admin/dono, custo 0, idempotente). A publicação já nasce com player no Fórum, veja a skill \`forum\`.
 
-## Efeito sonoro é outra coisa
+## Efeito sonoro por aqui
 
-Efeito é CURTO. Música inteira é no Musicator, não aqui.
+Música inteira é no Musicator, não aqui.
 
 1. Procure pronto primeiro: \`sapiens_stock_audio action=list kind=sfx\`. Grátis.
 2. Não achou: \`action=generate\` com \`prompt\` e \`durationSeconds\` (1 a 15, default 5) e \`provider\` ('elevenlabs' padrão 35 Sinapses/s mín 70, 'mirelo' 35 Sinapses/s mín 70). \`promptInfluence\` (0..1) só vale no elevenlabs.
@@ -250,9 +256,11 @@ Dar som a um vídeo SEU já pronto é \`sapiens_video action=sonorize\`, não é
     title: "Vídeo: escolher modelo sem queimar Sinapses",
     description:
       "Qual modelo de vídeo usar, como iterar barato, referências e storyboard, sonorizar, e o que são os Vídeos Programáticos. Puxe ANTES de sapiens_video, vídeo é a operação mais cara da casa.",
-    body: `## Antes de tudo
+    body: `${OFICIOS.video.body}
 
-\`action=create\` EXIGE \`model\`. Sem model, falha de cara. Vídeo é o mais caro: confirme com a pessoa antes de disparar.
+## Antes do create
+
+\`action=create\` EXIGE \`model\`. Sem model, falha de cara.
 
 \`action=models\` (sem custo, sem login) lista os modelos ativos com durações, resoluções, disponibilidade e a FAIXA de preço: o padrão, o piso e o teto, cada um dizendo em qual configuração acontece. Motor de preço-por-segundo não tem "um preço": o mesmo modelo custa 3x mais em 1080p e 30s do que em 720p e 5s.
 
@@ -260,9 +268,9 @@ Dois campos do payload evitam garimpo na lista. bestFor diz pra que o motor serv
 
 \`action=price\` (sem custo, sem login) cota a configuração EXATA antes de rodar: passe \`model\`, \`durationSec\`, \`resolution\` e \`audio\` e receba o número que vai ser debitado, calculado pela mesma função que cobra. Ela também avisa quando o motor não aceita o que você pediu e vai cobrar outra coisa (\`clamped\`), o que acontece quando a duração não existe no enum ou a resolução cai num tier diferente.
 
-Use \`price\` sempre que a pessoa perguntar quanto custa, e ANTES de qualquer \`create\` que não seja o default. Dizer o piso como se fosse o preço final é o jeito mais rápido de queimar a confiança dela: a cobrança vem maior e a culpa é sua.
+Use \`price\` sempre que a pessoa perguntar quanto custa, e ANTES de qualquer \`create\` que não seja o default.
 
-## Iterar barato, fechar caro
+## A linha Seedance 2.0 por aqui
 
 Os três Seedance 2.0 têm o MESMO repertório (referência, frame inicial e final, vídeo de movimento, áudio nativo):
 
@@ -272,13 +280,11 @@ Os três Seedance 2.0 têm o MESMO repertório (referência, frame inicial e fin
 | \`sapiens-video-seedance-2-fast\` | 20% menos | 720p |
 | \`sapiens-video-seedance\` | padrão | 1080p |
 
-Itere enquadramento e prompt no Mini, feche no padrão quando o take estiver certo. Economiza Sinapses da pessoa sem trocar de fluxo. Pedir 1080p nos dois de cima entrega e cobra 720p.
+Pedir 1080p nos dois de cima entrega e cobra 720p.
 
-## Quando o take precisa ser longo
+## O take longo por aqui
 
-\`sapiens-video-seedance-25\` (Seedance 2.5) é a geração seguinte, não um quarto tier da 2.0. O que ela abre: take de 4 a **30s** num fôlego (a linha 2.0 para em 15s), edição e extensão de vídeo, e áudio como referência além de imagem e vídeo. O que ela cobra por isso: ~1,5x o preço por segundo do padrão, e teto de 720p.
-
-Duração é o que pesa aqui, não o modelo: um take de 30s em 720p passa de 40 mil Sinapses. Cheque o saldo e confirme a duração com a pessoa ANTES de disparar. Precisa de 1080p? É \`sapiens-video-seedance\` mesmo, a 2.5 não substitui o padrão.
+\`sapiens-video-seedance-25\` é o Seedance 2.5. Além do take de até **30s**, ela abre edição e extensão de vídeo, e áudio como referência além de imagem e vídeo. Um take de 30s em 720p passa de 40 mil Sinapses: cheque o saldo antes. O 1080p é o \`sapiens-video-seedance\`.
 
 ## Quando a personagem canta ou fala com o SEU áudio
 
@@ -311,7 +317,7 @@ O preço é pelo SEGUNDO DO ÁUDIO: o servidor mede o arquivo antes de cobrar, e
 - \`sapiens-video-shot-mimic\`: recria o plano, a câmera e os cortes de um vídeo de referência como cena nova.
 - \`sapiens-video-omni-12\`: Gemini Omni 1.2, texto ou imagem vira clipe de 3, 4, 6, 8, 10, 12 ou 15s (sem \`durationSec\`, 10s) com áudio nativo, de \`360p\` a \`4k\` (sem \`resolution\`, 720p). O preço é por segundo e por resolução: o take de 4s custa 40% do de 10s, o 360p custa 1/3 do 720p, o 1080p 1,5x e o 4k 3x. Aceita até 6 imagens de referência (3 por personagem, até 2 personagens, cada um descrito no prompt) além do frame inicial e do final, e até 3 vídeos de referência em \`referenceVideoUrls\`, de até 3 s cada (1 só no take de 11 a 15 s, e só em take novo, nunca na edição ou na extensão): o clipe dá a aparência de quem aparece nele (rosto, corpo, roupa), não o movimento, e não muda o preço. Pra copiar coreografia, Seedance. Edita e estende um vídeo SEU: \`sourceVideoId\` (da galeria) ou \`sourceVideoUrl\` (link da casa), mp4 até 15 s, com \`sourceVideoMode\` \`edit\` (o padrão: a mesma cena com a mudança pedida, cobrada pelo tamanho do clipe; é como se troca a pessoa de um vídeo pelo seu personagem, com a ficha dele em \`referenceImageIds\`) ou \`extend\` (o pedaço seguinte, até 10s por vez, cobrado pelo \`durationSec\`). A proporção sai a do clipe. O truque: \`editOfImageId\` aponta um vídeo Omni seu e o prompt vira instrução de edição sobre a MESMA cena (troca item ou personagem, preserva câmera e ambiente). É o caminho pra variações com continuidade: gera a base uma vez, edita N vezes. Cada edição debita como geração nova. Pra ir ADIANTE no tempo é \`action=extend\` (o pedaço seguinte, cobrado pela duração dele): o arquivo de cada parte já traz as anteriores na frente, então a última parte pronta é o filme inteiro. Não emende as partes, a abertura repete; \`action=chain\` aponta o \`filmeInteiro\`.
 - \`sapiens-video-omni\` (Gemini Omni 1.0) e \`sapiens-video-lite\` / \`-fast\` / \`-quality\` (Veo 3.1): SAÍRAM. O Google apagou os quatro em 22/10/2026 e o pedido é recusado antes de cobrar. O sucessor é o \`sapiens-video-omni-12\`.
-- \`sapiens-video-omni-11\` (Gemini Omni 1.1): saiu da prateleira em 05/11/2026. Pedido novo com esse id roda no 1.2 e é cobrado como ele; take antigo do 1.1 continua nele.
+- \`sapiens-video-omni-11\` (Gemini Omni 1.1): saiu da prateleira em 05/11/2026. Pedido novo com esse id roda no 1.2 e é cobrado como ele, e desde 03/12/2026 a continuação de take antigo do 1.1 também.
 
 ## Receita de take (\`templateSlug\`), quando o formato já tem forma
 
@@ -328,21 +334,19 @@ O \`brief\` aceita \`subject\`, \`persona\`, \`hook\` (\`line\` e \`emotion\`), 
 
 \`action=templates\` (sem custo, sem login) lista o catálogo vivo: spec default, o que dá pra sobrepor e os \`briefFields\` que cada receita realmente usa. Override fora da whitelist é recusado com as opções na mensagem.
 
-## Fluxo storyboard (o que dá o melhor resultado)
+## Storyboard e referência por aqui
 
 Imagens de REFERÊNCIA via \`referenceImageIds\` / \`referenceImageUrls\` / \`referenceImagePaths\` guiam estilo, personagem e composição SEM virar o primeiro frame. O teto é do motor: 4 no Seedance 2.0, 9 no H3.
 
-1. Gere a folha de key poses com \`sapiens_image templateSlug='storyboard-sapiens-v1'\`.
-2. Passe folha e personagem como refs num text-to-video.
-3. Descreva o take contínuo no prompt, citando as refs por descrição e mandando ignorar o traço do sketch.
+A folha de key poses do storyboard sai de \`sapiens_image templateSlug='storyboard-sapiens-v1'\`; folha e personagem entram como refs num text-to-video.
 
-Dá pra somar 1 vídeo de movimento via \`referenceVideoUrls\` (até 15s, host da casa): a coreografia e a câmera do clipe guiam o take.
+O vídeo de movimento vai em \`referenceVideoUrls\` (1 clipe, até 15s, host da casa).
 
 Frame inicial e final: \`startImageId\`/\`endImageId\` (galeria) ou \`startImageUrl\`/\`endImageUrl\`. Arquivo local (\`startImagePath\`) só funciona no MCP instalado via stdio, nunca no remoto. Suporte a frame final varia por modelo.
 
 LOOP (o take de GIF de reação): a MESMA peça em \`startImageId\` e \`endImageId\`. No \`sapiens-video-omni-12\` ela entra como primeiro e como último frame, e o movimento sai dela e volta nela, sem emenda (conta duas no teto de imagens). Em \`360p\` e 3s é o vídeo mais barato da casa (cote em \`action=price\`); pronto o take, \`action=gif\` entrega o .gif.
 
-Frame de borda e referência são caminhos EXCLUSIVOS no Seedance 2.0/Fast/Mini/2.5 e no H3: ou o take nasce do frame (\`startImage*\`/\`endImage*\`), ou das referências (\`referenceImage*\`/\`referenceVideoUrls\`), nunca dos dois. No Seedance a mistura é recusada antes de cobrar; no H3 a referência troca o endpoint e o frame inicial fica de fora. Quer a pessoa da foto no take? Mande a foto como referência e descreva o primeiro quadro no prompt; quer o quadro exato? Só o frame inicial.
+Frame de borda e referência são caminhos EXCLUSIVOS no Seedance 2.0/Fast/Mini/2.5 e no H3: ou o take nasce do frame (\`startImage*\`/\`endImage*\`), ou das referências (\`referenceImage*\`/\`referenceVideoUrls\`), nunca dos dois. No Seedance a mistura é recusada antes de cobrar; no H3 a referência troca o endpoint e o frame inicial fica de fora.
 
 ## É assíncrono
 
@@ -402,11 +406,7 @@ O RENDER não sai deste connector: um agente local no repo da casa produz o mp4.
     title: "Imagem na régua da casa",
     description:
       "Como escrever prompt de imagem que sai com a cara do Sapiens (full-bleed, sujeito oversized), templates travados, e multi-referência. Puxe ANTES de sapiens_image action=generate.",
-    body: `## A regra do prompt
-
-**Full-bleed. Sujeito oversized, ocupando 70% ou mais do frame.** Sem moldura, sem margem, sem cena pequena em paisagem vasta.
-
-Proibidos no prompt: "tarot card illustration", "intimate scale", "card-style portrait", "watercolor portrait of", "small subject in vast landscape". São os padrões que sabotam o resultado e entregam imagem genérica.
+    body: `${OFICIOS.imagem.body}
 
 ## O básico
 
@@ -416,7 +416,7 @@ Sem \`model\`, a peça sai no GPT Image 2.5 Flare (\`gpt-image-2-5-flare\`, o pa
 
 O preço de \`models\` é o do 1K. Sem \`size\`, nano-banana-2, nano-banana-max e a família Krea 2 geram em 2K e somam o adder de 2K: passe \`size: "1K"\` quando o barato importar mais. O que foi debitado de verdade volta em \`custoSinapses\` no retorno do generate; cite esse, não o da lista.
 
-## Escolher motor em dois passos
+## Escolher motor pelos campos do catálogo
 
 A lista de action=models é longa e segue a ordem da prateleira da casa, não o preço, e nenhuma das duas é a pergunta de quem vai gerar. Três campos do payload resolvem isso:
 
@@ -424,9 +424,7 @@ A lista de action=models é longa e segue a ordem da prateleira da casa, não o 
 - family + variant: motores com a MESMA family são o mesmo motor em versão diferente (Flux.2 Klein tem Base, Anime, Celular e Transparência; Krea 2 tem Realism e Transparência; Gemini tem 3 Pro e Nano Banana 2.1; GPT Image tem 2 Low, 2 High, 2.5 Flare e 2.5 Sunburst). O retorno traz um índice families já montado.
 - ousadia: nudez é NÍVEL, não motor. Quando o campo vem preenchido, a mesma escolha tem uma versão com nudez: gere com \`ousadia.model\` + \`loraIntensity\` (suave, medio, forte) pra ter nudez, e com o id da linha pra não ter. Não procure um motor "+18" ou "Nu" separado na lista: ele virou este campo.
 
-Texto legível na arte (placa, rótulo, pôster com acento): a família GPT Image é a de referência. Dentro dela, o 2.5 acerta letra pequena e acento cobrando menos que o 2 High; o Flare é o rápido, o Sunburst segura composição densa e edição em várias voltas. O preço vivo de cada um sai em action=models.
-
-O caminho: filtre por bestFor, escolha a família, e só então compare as variantes dela entre si. Trocar de família porque uma variante é mais barata costuma trocar o resultado inteiro; trocar de variante dentro da família troca preço e acabamento, não o motor.
+O caminho: filtre por bestFor, escolha a família pela regra lá de cima, e só então compare as variantes dela entre si. O preço vivo de cada uma sai em action=models.
 
 ## Multi-referência
 

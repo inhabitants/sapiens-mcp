@@ -45,6 +45,7 @@ import { publicar, publicarSchema } from "./tools/publicar.js";
 import { distribution, distributionSchema } from "./tools/distribution.js";
 import { shareDrop, shareDropSchema } from "./tools/shareDrop.js";
 import { portfolio, portfolioSchema } from "./tools/portfolio.js";
+import { newsletter, newsletterSchema } from "./tools/newsletter.js";
 import { skill, skillSchema } from "./tools/skill.js";
 import { resume, resumeSchema } from "./tools/resume.js";
 import {
@@ -316,6 +317,12 @@ export const TOOLS = {
     schema: portfolioSchema,
     handler: portfolio,
   },
+  sapiens_newsletter: {
+    description:
+      "Newsletter da casa (ADMIN-ONLY): monta e dispara campanha de email sem abrir o email center no navegador. Mesma tabela, mesma trava contra envio em dobro e mesmo filtro de consentimento da tela /dashboard/admin/email-center (campanha montada aqui abre lá). Sub-actions: 'listas' (as listas da newsletter com quantos membros ativos), 'campanhas' (as recentes com status e contagem; com campaignId traz uma com o HTML), 'criar' (rascunho: name + subject + html ou htmlPath + UM público: listId (foto dos membros ativos de agora), tag (os ativos com a tag, sem lista no banco: 'maiven' é quem pediu aviso de edição da The Maiven) ou emails; fromName é o nome de quem assina, lang 'en' troca o rodapé de descadastro pra inglês; NADA sai), 'atualizar' (edita name/subject/html/fromName/lang de um rascunho), 'previa' (quantos recebem de fato depois do filtro: inscrito ativo, ou quem comprou; quem saiu da newsletter nunca), 'teste' (manda UM email só pro admin do token, com [TESTE] no assunto e o rodapé como vai sair, com link que não descadastra), 'enviar' (campaignId + recebem, o número da previa: dispara pra todo mundo que pode receber, com descadastro de um clique em cada email; se o público mudou desde a previa, nada sai e a campanha segue rascunho; endereço recusado pelo Resend volta em naoSairam e o resto sai). FLUXO: criar -> teste -> previa -> mostre ao dono o assunto, o remetente e o número da previa e espere o sim dele -> enviar com recebem = esse número. enviar sai UMA vez: a campanha é reservada antes do primeiro email, e a segunda chamada volta erro em vez de mandar de novo; se voltar Timeout, confira em campanhas (status 'sent') e não repita; se parar no meio, a mensagem diz quantos saíram e a campanha fica 'sent', não monte outra pra reenviar. Público 'todos' (todas as contas) segue pela tela; por aqui sai lista ou emails, até 5000. O HTML é o email inteiro com estilo inline; o rodapé de descadastro entra sozinho. Sem custo em Sinapses.",
+    schema: newsletterSchema,
+    handler: newsletter,
+  },
   sapiens_voice_jp: {
     description:
       "Voz japonesa (TTS Irodori), motor LOCAL da casa, ADMIN-ONLY e de GRAÇA (zero Sinapse: roda numa GPU nossa, não numa API paga). Sub-actions: 'speak' (enfileira o take e por padrão ESPERA o áudio, devolvendo a audioUrl), 'status' (1 job por jobId), 'list' (histórico com a seed usada em cada take), 'queue' (a fila está andando? o worker está de pé?), 'models' (catálogo + limites + as duas notas de uso). O CORTE: só JAPONÊS. Texto em outra língua sai como leitura errada, não como sotaque; não tente 'português com sotaque japonês'. O QUE MAIS ERRA, e é medido, não achado: caption longo e descritivo pedindo 'homem de voz grave' empurra a voz pro AGUDO neste fine-tune (98-126 Hz sem caption contra 127-179 Hz com caption longo, mesma frase e mesma seed), e subir cfgScaleCaption NÃO conserta (4 -> 7 não move nada). Registro grave (seinen) é texto japonês + caption CURTO ou nenhum, e a identidade da voz vem da SEED: sem seed o worker sorteia e devolve a usada em usedSeed, que é como se repete a MESMA voz depois. Diferente das outras gerações da casa, esta é uma FILA: o áudio só sai enquanto o worker do outro lado estiver ligado. Com ele de pé um take de ~6s fica pronto em 2 a 4s; com ele desligado o job espera (não se perde, e não cobra nada). Chame action=queue antes de enfileirar em série, e action=models antes de escrever um caption caprichado.",
@@ -414,6 +421,7 @@ const TOOL_TITLES: Record<string, string> = {
   sapiens_instagram: "Auto-DM Instagram",
   sapiens_share: "Share Drop",
   sapiens_portfolio: "Portfolio do Borderless",
+  sapiens_newsletter: "Newsletter da casa",
   sapiens_resume: "Currículo PRO",
   sapiens_agente: "Agentes da casa",
 };
@@ -442,6 +450,8 @@ const ADMIN_ONLY_TOOLS = new Set<string>([
   "sapiens_voice_jp",
   // Vitrine do portfolio do dono: o Convex cobra admin em toda action.
   "sapiens_portfolio",
+  // Campanha de email pra lista inteira: o Convex cobra admin em toda action.
+  "sapiens_newsletter",
 ]);
 
 // Tools que só existem no processo LOCAL (stdio), na máquina da pessoa: somem
