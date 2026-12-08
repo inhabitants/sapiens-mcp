@@ -165,6 +165,11 @@ import { httpUrl } from "../schema.js";
  *                                   final (role 'end'), 5/8/10s em 480/720/1080p. Sem imagem de
  *                                   referência (o reference-to-video do provider é outro endpoint,
  *                                   fora até o roteador saber escolher).
+ *   - sapiens-video-happywan       HappyWan (Alibaba, o "Wan 4.0", desde 07/12/2026): o sucessor do
+ *                                   WAN 3.0 no mesmo contrato e no mesmo preço. Texto OU imagem,
+ *                                   som com interruptor, frame final, 5/8/10s em 480/720p e
+ *                                   5/8s em 1080p (o 10s em 1080p não foi medido).
+ *                                   Sem referência por enquanto.
  *   - sapiens-video-flux-3-max     FLUX 3 Max (fal + Black Forest Labs): texto OU imagem (t2v/i2v),
  *                                   5 a 20s em 720p ou 1080p, som nativo com interruptor, frame final
  *                                   (role 'end', só junto do 'start'). Segue o prompt de perto e
@@ -251,6 +256,7 @@ const VIDEO_MODELS = [
   "sapiens-video-ltx-spicy",
   "sapiens-video-wan",
   "sapiens-video-wan-3",
+  "sapiens-video-happywan",
   "sapiens-video-flux-3-max",
   "sapiens-video-ltx-25-fast-a2v",
   "sapiens-video-ltx-25-pro-a2v",

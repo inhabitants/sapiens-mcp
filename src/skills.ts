@@ -312,6 +312,7 @@ O preço é pelo SEGUNDO DO ÁUDIO: o servidor mede o arquivo antes de cobrar, e
 - \`sapiens-video-kling\`: Kling 3.0 Pro, anima imagem, 3 a 15s, som opcional.
 - \`sapiens-video-wan\`: WAN 2.5, imagem que fala ou canta, com lip-sync, 5 ou 10s.
 - \`sapiens-video-wan-3\`: WAN 3.0, texto ou imagem, som nativo, frame final e 1080p, 5 a 10s.
+- \`sapiens-video-happywan\`: HappyWan, o WAN novo da Alibaba (o 4.0), no mesmo contrato e no mesmo preço do WAN 3.0: texto ou imagem, som nativo, frame final e 1080p; 5 a 10s (no 1080p, até 8s).
 - \`sapiens-video-flux-3-max\`: FLUX 3 Max, texto ou imagem, 5 a 20s em \`720p\` ou \`1080p\`, som nativo e frame final (só junto do inicial). Segue o prompt de perto e volta rápido. Não aceita referência de personagem nem vídeo de movimento.
 - \`sapiens-video-kling-motion\`: passa o movimento de um vídeo pra uma imagem. Precisa de pessoa com tronco visível na imagem E no vídeo.
 - \`sapiens-video-shot-mimic\`: recria o plano, a câmera e os cortes de um vídeo de referência como cena nova.
@@ -412,7 +413,7 @@ O RENDER não sai deste connector: um agente local no repo da casa produz o mp4.
 
 \`action=generate\` com \`prompt\`, \`model\` e \`aspectRatio\`. \`action=models\` (sem custo, sem login) lista o catálogo vivo com preço atual, resolução máxima e se o modelo aceita referência.
 
-Sem \`model\`, a peça sai no GPT Image 2.5 Flare (\`gpt-image-2-5-flare\`, o padrão da casa): aceita referência, recorta fundo e acerta letra. O Nano Banana 2.1 (\`nano-banana-2\`) é o segundo, e é ele que você pede quando precisa de edição por área, de 2K ou 4K ou da proporção exata: a linha GPT Image sai só em 1024x1024, 1536x1024 ou 1024x1536, e o \`aspectRatio\` escolhe o mais perto (9:16 vira 2:3).
+Sem \`model\`, a peça sai no GPT Image 2.5 Flare (\`gpt-image-2-5-flare\`, o padrão da casa): aceita referência, recorta fundo e acerta letra. O Nano Banana 3 (\`nano-banana-2\`) é o segundo, e é ele que você pede quando precisa de edição por área, de 2K ou 4K ou da proporção exata: a linha GPT Image sai só em 1024x1024, 1536x1024 ou 1024x1536, e o \`aspectRatio\` escolhe o mais perto (9:16 vira 2:3).
 
 O preço de \`models\` é o do 1K. Sem \`size\`, nano-banana-2, nano-banana-max e a família Krea 2 geram em 2K e somam o adder de 2K: passe \`size: "1K"\` quando o barato importar mais. O que foi debitado de verdade volta em \`custoSinapses\` no retorno do generate; cite esse, não o da lista.
 
@@ -421,8 +422,8 @@ O preço de \`models\` é o do 1K. Sem \`size\`, nano-banana-2, nano-banana-max 
 A lista de action=models é longa e segue a ordem da prateleira da casa, não o preço, e nenhuma das duas é a pergunta de quem vai gerar. Três campos do payload resolvem isso:
 
 - bestFor: pra que o motor serve, num vocabulário fechado (foto, anime, texto pra palavra legível na arte, personagem pra segurar a mesma pessoa, adulto). FILTRE por aqui antes de comparar preço.
-- family + variant: motores com a MESMA family são o mesmo motor em versão diferente (Flux.2 Klein tem Base, Anime, Celular e Transparência; Krea 2 tem Realism e Transparência; Gemini tem 3 Pro e Nano Banana 2.1; GPT Image tem 2 Low, 2 High, 2.5 Flare e 2.5 Sunburst). O retorno traz um índice families já montado.
-- ousadia: nudez é NÍVEL, não motor. Quando o campo vem preenchido, a mesma escolha tem uma versão com nudez: gere com \`ousadia.model\` + \`loraIntensity\` (suave, medio, forte) pra ter nudez, e com o id da linha pra não ter. Não procure um motor "+18" ou "Nu" separado na lista: ele virou este campo.
+- family + variant: motores com a MESMA family são o mesmo motor em versão diferente (Flux.2 Klein tem Base, Anime, Celular e Transparência; Krea 2 tem Realism e Transparência; Gemini tem 3 Pro e Nano Banana 3; GPT Image tem 2 Low, 2 High, 2.5 Flare e 2.5 Sunburst). O retorno traz um índice families já montado.
+- ousadia: nudez é NÍVEL, não motor. Quando o campo vem preenchido, a mesma escolha tem uma versão com nudez: gere com \`ousadia.model\` + \`loraIntensity\` (suave, medio, forte) pra ter nudez, e com o id da linha pra não ter. Pra regular fino, \`loraStrength\` manda a força pelo número, dentro da faixa do campo \`ousadiaRegua\` do motor com Ousadia (acima do forte ninguém mediu). Não procure um motor "+18" ou "Nu" separado na lista: ele virou este campo.
 
 O caminho: filtre por bestFor, escolha a família pela regra lá de cima, e só então compare as variantes dela entre si. O preço vivo de cada uma sai em action=models.
 
@@ -452,7 +453,8 @@ Pra mudar SÓ um pedaço da peça (trocar o objeto da mão, apagar uma placa, p�
 
 Peça que vai virar overlay, sticker, slide ou camada de vídeo nasce recortada: \`action=generate\` com \`transparentBackground: true\`. O próprio motor desenha só o sujeito e devolve PNG com alpha, pelo preço da geração comum, sem passar pelo Remover Fundo pago depois (que adivinha o contorno; aqui quem sabe onde o sujeito acaba é quem desenhou).
 
-- Motor: o que tiver \`supportsTransparentBackground\` em \`action=models\` (hoje a linha GPT Image: 2 Low, 2 High, 2.5 Flare, 2.5 Sunburst, 2.6 Flare e 2.6 Sunburst). O padrão da casa (gpt-image-2-5-flare) já faz; fora da linha GPT, o motor recusa sem cobrar.
+- Motor: o que tiver \`supportsTransparentBackground\` em \`action=models\` (hoje a linha GPT Image: 2 Low, 2 High, 2.5 Flare, 2.5 Sunburst, 2.6 Flare e 2.6 Sunburst, e o Nano Banana 3, \`nano-banana-2\`). O padrão da casa (gpt-image-2-5-flare) já faz; fora deles, o motor recusa sem cobrar.
+- Sprite de jogo (personagem em vários quadros): no \`nano-banana-2\`, gere primeiro o quadro parado com fundo transparente e passe ELE como referência de cada quadro seguinte (andando, pulando), um pedido por quadro. Descreva a pose de cada quadro com o corpo inteiro (qual perna na frente, os dois pés no ar), senão dois quadros de caminhada saem iguais.
 - O sujeito continua oversized, mas SEM cenário: descreva só o que fica ("a single red ceramic teapot, isolated subject, crisp edges, no shadow"). Chão, parede ou céu escritos no prompt viram fundo pintado.
 - A peça sobe em PNG (não webp) e volta em \`sapiens_gallery\` com \`transparentBackground: true\`. Se o motor devolver fundo chapado, a geração falha e estorna.
 
@@ -1191,7 +1193,7 @@ Quem escreve o texto é VOCÊ, no plano da pessoa: a casa não gasta token, ent�
 5. \`action=set_image stockImageId=<id>\` em cada slide de layout com foto. Grátis.
 6. Mande a \`url\` do editor: ela abre, confere e baixa.
 
-Foto que o banco não cobre: \`action=generate_image\` gera uma nova pra um slide. \`imageModel=flux-3-klein\` (FLUX 3 Image Klein) é o barato, 60 Sinapses a foto, texto puro: preço que vale SÓ no slide do carrossel, e essa foto não rende o prêmio de publicar se for publicada sozinha. \`nano-banana-2\` (Nano Banana 2.1, o padrão) segue o estilo do banco por referência e cobra pelo catálogo (\`sapiens_image action=models\`). Avise o preço e espere o sim antes.
+Foto que o banco não cobre: \`action=generate_image\` gera uma nova pra um slide. \`imageModel=flux-3-klein\` (FLUX 3 Image Klein) é o barato, 60 Sinapses a foto, texto puro: preço que vale SÓ no slide do carrossel, e essa foto não rende o prêmio de publicar se for publicada sozinha. \`nano-banana-2\` (Nano Banana 3, o padrão) segue o estilo do banco por referência e cobra pelo catálogo (\`sapiens_image action=models\`). Avise o preço e espere o sim antes.
 
 ## O fluxo com a IA da casa
 

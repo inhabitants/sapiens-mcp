@@ -125,7 +125,7 @@ export const carrosselSchema = z.object({
     .enum(["nano-banana-2", "flux-3-klein"])
     .optional()
     .describe(
-      "generate_image: o motor da foto. 'nano-banana-2' (Nano Banana 2.1, padrão: segue o estilo do banco por referência, preço do catálogo em sapiens_image action=models) ou 'flux-3-klein' (FLUX 3 Image Klein: o barato, 60 Sinapses a foto, texto puro; preço que vale SÓ aqui, no slide do carrossel, e a foto não rende prêmio de publicar). Avise o custo antes.",
+      "generate_image: o motor da foto. 'nano-banana-2' (Nano Banana 3, padrão: segue o estilo do banco por referência, preço do catálogo em sapiens_image action=models) ou 'flux-3-klein' (FLUX 3 Image Klein: o barato, 60 Sinapses a foto, texto puro; preço que vale SÓ aqui, no slide do carrossel, e a foto não rende prêmio de publicar). Avise o custo antes.",
     ),
   handle: z
     .string()

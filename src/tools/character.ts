@@ -46,7 +46,7 @@ import { getClientName } from "../clientIdentity.js";
  *                   rosto de gente (form human ou humanoid).
  *   - generate_stickers: desenha stickers do personagem (COBRA), em dois
  *                   caminhos (`stickerTier`): 'folha' (default) traz 5 de uma
- *                   vez no Nano Banana 2.1, 'unica' desenha 1 no Gemini 3 Pro.
+ *                   vez no Nano Banana 3, 'unica' desenha 1 no Gemini 3 Pro.
  *                   Nos dois, o fundo é chroma verde e o recorte devolve peças
  *                   512x512 transparentes, que entram no pack dele.
  *   - plan_video:   escreve os 6 planos do Character Video (COBRA 50, texto).
