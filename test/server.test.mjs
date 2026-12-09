@@ -401,6 +401,7 @@ test("prompts: list + get com args", async () => {
 // do pacote: sem login, sem custo, sem rede).
 
 const EXPECTED_SKILLS = [
+  "regras-de-ouro",
   "primeiros-passos",
   "voz-da-casa",
   "musica",

@@ -31,6 +31,7 @@ import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 // imagem, video e musica. Ele mora em oficio.ts porque o site serve o mesmo
 // texto pra quem usa a API sem o connector: mexa lá, não aqui.
 import { OFICIOS } from "./oficio.js";
+import { buildSapiensInstructions } from "./instructions.js";
 
 export type SapiensSkill = {
   /** slug estável: entra na URI do resource e no arg `name` da tool. */
@@ -58,7 +59,24 @@ export function skillNameFromUri(uri: string): string | null {
   return name.length > 0 && SKILLS[name] ? name : null;
 }
 
+// As instructions do handshake também como skill, pro cliente que não repassa
+// as instructions do servidor ao modelo (o mcpfs, que monta o MCP como pasta, é
+// um): ali o operador chegava sem o que evita dano. O corpo é um getter porque o
+// texto traz a lista de slugs, que só existe depois do SKILL_LIST montado.
+const REGRAS_DE_OURO: SapiensSkill = {
+  name: "regras-de-ouro",
+  title: "Regras de ouro do operador",
+  description:
+    "As regras que evitam gastar Sinapse do usuário à toa (saldo antes de gerar, timeout que já cobrou, confirmar vídeo, login) e o mapa das skills. Leia PRIMEIRO, antes de qualquer tool, se o seu cliente não te mostrou as instruções do servidor no começo da conversa (cliente que monta o MCP como pasta, por exemplo). Se mostrou, é o mesmo texto: pule.",
+  get body() {
+    return `Este é o mesmo texto que o servidor manda no handshake, nas instructions. Tem cliente que não repassa as instructions pro modelo, e aí o operador chega sem as regras que evitam gastar Sinapse à toa. Se você já recebeu este texto no começo da conversa, é igual: pode fechar.
+
+${buildSapiensInstructions(skillMenuLine())}`;
+  },
+};
+
 const SKILL_LIST: SapiensSkill[] = [
+  REGRAS_DE_OURO,
   {
     name: "primeiros-passos",
     title: "Primeiros passos e armadilhas",
