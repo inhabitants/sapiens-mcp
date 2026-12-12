@@ -251,6 +251,19 @@ export const distributionSchema = z.object({
     .describe(
       "queue: o COMENTÁRIO que sai junto do post, pra onde vai o link (a copy fica sem ele e fecha apontando pro comentário). Só dois lugares publicam: o X pelo Buffer (x-buffer, x-buffer-2..4) e o X da API própria (x), como resposta no mesmo fio, teto 280; e a Página do LinkedIn pelo Buffer (linkedin-page), como primeiro comentário, teto 1250. Threads (threads, threads-pro, threads-3..5), LinkedIn Perfil (linkedin) e o resto NÃO publicam comentário: lá o link mora na própria copy. O servidor recusa a peça com replyText num canal que não publica, e recusa o comentário acima do teto com a contagem; nada é cortado calado.",
     ),
+  threadPosts: z
+    .array(
+      z.object({
+        text: z.string(),
+        assets: z
+          .array(z.object({ url: z.string(), kind: z.enum(["image", "video"]) }))
+          .optional(),
+      }),
+    )
+    .optional()
+    .describe(
+      "queue/edit: o FIO do X, os posts que saem DEPOIS do post e do replyText, no mesmo fio e no mesmo despacho (a hora marcada vale pro fio inteiro). Cada post: text (teto 280) e assets opcionais, 1 vídeo OU até 4 imagens, URL https que o Buffer baixe (o CDN da casa). Até 20 posts. É o passo a passo depois da demo: cada etapa com o seu quadro. Só as vagas do X no Buffer publicam (x-buffer, x-buffer-2...); o x da API própria e as outras redes recusam a peça. Em edit, a lista troca o fio inteiro, e [] tira o fio.",
+    ),
   hashtags: z.array(z.string()).optional().describe("queue/edit: sem o #, o servidor limpa. Em edit, a lista troca a inteira (vazia tira todas)."),
   publicTitle: z
     .string()
@@ -679,6 +692,8 @@ export async function distribution(args: DistributionArgs): Promise<any> {
       channel: args.channel,
       copy: args.copy,
       replyText: args.replyText,
+      // Só vai quando declarado: servidor anterior a 12/12/2026 não conhece o arg.
+      threadPosts: args.threadPosts,
       hashtags: args.hashtags,
       publicTitle: args.publicTitle,
       captionTracks: args.captionTracks,
@@ -771,6 +786,7 @@ export async function distribution(args: DistributionArgs): Promise<any> {
       publicTitle: args.publicTitle,
       copy: args.copy,
       replyText: args.replyText,
+      threadPosts: args.threadPosts,
       hashtags: args.hashtags,
       notes: args.notes,
       lang: args.lang,
@@ -785,7 +801,7 @@ export async function distribution(args: DistributionArgs): Promise<any> {
     const mudou = Object.entries(campos).filter(([, v]) => v !== undefined);
     if (mudou.length === 0) {
       throw new Error(
-        "action=edit: mande ao menos um campo pra trocar (copy, title, publicTitle, hashtags, notes, lang, replyText, assetUrl/assetKind, assets, videoCoverUrl, igCollaborators ou categoria).",
+        "action=edit: mande ao menos um campo pra trocar (copy, title, publicTitle, hashtags, notes, lang, replyText, threadPosts, assetUrl/assetKind, assets, videoCoverUrl, igCollaborators ou categoria).",
       );
     }
     await convexMutation("distributionMcp:mcpUpdateItem", {

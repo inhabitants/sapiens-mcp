@@ -56,6 +56,8 @@ export const gallerySchema = z.object({
     "reprovadas",
     "carimbo",
     "apagar",
+    "nota",
+    "notas",
   ]),
   processo: z
     .array(
@@ -233,8 +235,31 @@ export const gallerySchema = z.object({
     .max(500)
     .optional()
     .describe(
-      "action=reprovar: O PORQUÊ do veto, numa frase concreta que a próxima geração consegue usar ('trocou o rosto da Helen: gerada só com influencerId, sem as refs do passaporte'; 'mão esquerda com seis dedos'). É a lição que fica na peça: sem ele, reprovar só esconde e não ensina. Até 500 caracteres. Reprovar de novo sem motivo mantém o que já estava escrito.",
+      "action=reprovar: O PORQUÊ do veto, numa frase concreta que a próxima geração consegue usar ('trocou o rosto da Helen: gerada só com influencerId, sem as refs do passaporte'; 'mão esquerda com seis dedos'). É a lição que fica na peça: sem ele, reprovar só esconde e não ensina. Até 500 caracteres. Reprovar de novo sem motivo mantém o que já estava escrito. action=nota com notaDe='agente': o porquê da sua proposta, numa frase que o dono lê na ficha antes de confirmar (até 300 caracteres).",
     ),
+
+  // --- action=nota e action=notas: a nota da peça ---
+  nota: z
+    .number()
+    .min(0)
+    .max(10)
+    .nullable()
+    .optional()
+    .describe(
+      "action=nota: de 0 a 10, de meio em meio ponto (8.7 vira 8.5). null TIRA a nota. Obrigatório nessa action.",
+    ),
+  notaDe: z
+    .enum(["agente", "dono"])
+    .optional()
+    .describe(
+      "action=nota: de quem é a nota. 'agente' (default) é a sua proposta, que espera o dono confirmar e não passa por cima da nota dele; 'dono' só quando o dono disse o número com as palavras dele. action=notas: filtra só as confirmadas ('dono') ou só as propostas ('agente').",
+    ),
+  notaMin: z
+    .number()
+    .min(0)
+    .max(10)
+    .optional()
+    .describe("action=notas: a nota mínima. Default 9, a régua do que se reposta nas outras redes."),
   desfazer: z
     .boolean()
     .optional()
@@ -963,6 +988,43 @@ export async function gallery(args: GalleryArgs): Promise<any> {
     return await convexAction("desktopMcp:galleryApagar", {
       sessionToken,
       imageId: args.imageId,
+    });
+  }
+
+  // nota: a nota da peça, de 0 a 10. A do agente é proposta (espera o dono
+  // confirmar na ficha e não passa por cima da dele); a do dono desce pra fila
+  // do Distribution, e 9 pra cima se reposta nas outras redes.
+  if (args.action === "nota") {
+    if (!args.imageId) {
+      throw new Error("action=nota exige imageId: a peça (imagem ou vídeo, o id da galeria).");
+    }
+    if (args.nota === undefined) {
+      throw new Error("action=nota exige nota: de 0 a 10 (meio ponto vale), ou null pra tirar.");
+    }
+    const de = args.notaDe ?? "agente";
+    const result = await convexAction("desktopMcp:galleryNota", {
+      sessionToken,
+      imageId: args.imageId,
+      nota: args.nota,
+      de,
+      motivo: de === "agente" ? args.motivo?.trim() || undefined : undefined,
+    });
+    return {
+      ...result,
+      aviso:
+        result?.recusada ??
+        (de === "agente" && args.nota !== null
+          ? "Proposta gravada. Pergunte ao dono se confirma: ele confirma ou corrige no pill Nota da ficha, ou te diz o número e você grava com notaDe='dono'."
+          : undefined),
+    };
+  }
+
+  if (args.action === "notas") {
+    return await convexAction("desktopMcp:galleryNotas", {
+      sessionToken,
+      min: args.notaMin,
+      de: args.notaDe,
+      limit: args.limit,
     });
   }
 
