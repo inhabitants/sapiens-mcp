@@ -203,7 +203,7 @@ São sempre DOIS passos. Pular o primeiro falha sempre, e é o erro número um d
 \`mediaType\`: movie, series, anime, game, book, music, tool, person, boardgame.
 \`status\`: backlog (quer ver), active (vendo agora), completed (viu), paused, dropped.
 
-Jogo de tabuleiro (e de cartas) é \`boardgame\`: \`game\` é videogame, e o provider dele não conhece tabuleiro. A busca do tabuleiro é na Wikidata e acha pelo título em inglês; o designer vem em \`authors\` no candidato e separa homônimos. Lançamento muito recente pode ainda não estar cadastrado: resolve vazio quer dizer que o jogo não está na base, então diga isso à pessoa.
+Jogo de tabuleiro (e de cartas) é \`boardgame\`: \`game\` é videogame, e o provider dele não conhece tabuleiro. A busca do tabuleiro é no BoardGameGeek e acha pelo título em inglês ou pelo nome da caixa; o designer vem em \`authors\` no candidato e separa homônimos, e o \`overview\` traz jogadores, tempo e peso pra você confirmar com a pessoa. Grave com o \`source\` que o candidato trouxer (\`bgg\`, ou \`wikidata\` quando o BGG está fora e a reserva responde). Quando a resposta trouxer \`attribution\`, diga que os dados são do BoardGameGeek ao mostrar os jogos. Resolve vazio quer dizer que o jogo não está na base, então diga isso à pessoa.
 
 Nunca invente um \`externalId\` nem reaproveite um de outra busca: id que não resolve no provider é rejeitado. A dedup é por (você, source, externalId), então repetir o mesmo par não duplica.
 

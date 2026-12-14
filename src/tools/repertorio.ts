@@ -39,7 +39,7 @@ const statusEnum = z.enum([
   "paused",
   "dropped",
 ]);
-const sourceEnum = z.enum(["tmdb", "anilist", "rawg", "twitch", "googlebooks", "itunes", "manual", "wikidata"]);
+const sourceEnum = z.enum(["tmdb", "anilist", "rawg", "twitch", "googlebooks", "itunes", "manual", "wikidata", "bgg"]);
 
 export const repertorioSchema = z.object({
   action: z.enum([
@@ -78,7 +78,7 @@ export const repertorioSchema = z.object({
   source: sourceEnum
     .optional()
     .describe(
-      "Pra add_item: o source EXATO de um candidato do action=resolve (manual=filme/série via OMDb, anilist, twitch=jogo, googlebooks, itunes, wikidata=pessoa ou jogo de tabuleiro). Não invente.",
+      "Pra add_item: o source EXATO de um candidato do action=resolve (manual=filme/série via OMDb, anilist, twitch=jogo, googlebooks, itunes, wikidata=pessoa (ou tabuleiro quando o BGG está fora), bgg=jogo de tabuleiro). Não invente.",
     ),
   externalId: z
     .string()
@@ -259,11 +259,16 @@ export async function repertorio(args: RepertorioArgs): Promise<any> {
   // add_item; se providerKeyMissing, cai em manual.
   if (args.action === "resolve") {
     const sessionToken = getSessionToken();
+    const mediaType = need(args.mediaType, "mediaType");
     return await convexAction("repertorioResolve:resolveMedia", {
       sessionToken,
-      mediaType: need(args.mediaType, "mediaType"),
+      mediaType,
       query: need(args.query, "query"),
       limit: 8,
+      // Este client sabe gravar source "bgg" no add_item, então pede o
+      // tabuleiro do BGG. Só no tabuleiro: o arg é novo, e mandar em todo
+      // tipo quebraria a busca inteira contra um backend que ainda não tem.
+      ...(mediaType === "boardgame" ? { acceptsBgg: true } : {}),
     });
   }
 
