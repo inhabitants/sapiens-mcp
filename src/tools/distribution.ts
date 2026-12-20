@@ -297,7 +297,7 @@ export const distributionSchema = z.object({
     .max(40)
     .optional()
     .describe(
-      "capa: a linha de CIMA do título, no verde da casa. Em inglês, 2 a 4 palavras, que afirma (ex: 'She keeps'). Caixa alta é do molde: escreva normal. Linha larga encolhe sozinha até caber. Ao menos uma das duas linhas (capaDestaque ou capaTitulo) é obrigatória.",
+      "capa: a linha de CIMA do título, no verde da casa. Na língua da peça (fala ou legenda em português, capa em português; em inglês, em inglês), 2 a 4 palavras, que afirma (ex: 'She keeps', 'A vó roubou'). Caixa alta é do molde: escreva normal. Linha larga encolhe sozinha até caber. Ao menos uma das duas linhas (capaDestaque ou capaTitulo) é obrigatória.",
     ),
   capaTitulo: z
     .string()

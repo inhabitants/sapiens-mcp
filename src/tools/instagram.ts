@@ -16,10 +16,12 @@ import { need } from "../schema.js";
  *   - inbox: threads recentes com a janela de 24h de cada (canReply)
  *   - thread: mensagens de uma conversa (igUserId do inbox)
  *   - send: responde uma conversa na mão (só com a janela aberta)
+ *   - estufa: o dia da estufa (comentário que vira flor da Sintflora): flores
+ *     por estado, teto de cada regra, as últimas e o jardim (quem disse sim)
  */
 
 export const instagramSchema = z.object({
-  action: z.enum(["rules", "rule_upsert", "rule_delete", "inbox", "thread", "send", "posts"]),
+  action: z.enum(["rules", "rule_upsert", "rule_delete", "inbox", "thread", "send", "posts", "estufa"]),
   ruleId: z.string().optional().describe("Id da regra (rule_upsert pra editar, rule_delete)."),
   keyword: z
     .string()
@@ -65,6 +67,21 @@ export const instagramSchema = z.object({
     .describe("Fallback: responde DM sem keyword (1x/24h por pessoa). Nunca dispara em comentário."),
   active: z.boolean().optional().describe("Regra ativa (default true)."),
   priority: z.number().optional().describe("Menor casa primeiro (default 100)."),
+  acao: z
+    .enum(["flor", "texto"])
+    .optional()
+    .describe(
+      "Ação da regra. 'flor' = ESTUFA: o comentário vira imagem da Sintflora gerada na placa da casa, passa pelos juízes e chega no direct (a reply vira o aviso 'tua flor abriu, quer ver?', e precisa terminar em pergunta; vazia usa o texto da casa). 'texto' tira a ação. Só vale em comentário.",
+    ),
+  qualquerComentario: z
+    .boolean()
+    .optional()
+    .describe("Casa QUALQUER comentário do post, sem keyword. Exige mediaId e acao=flor."),
+  tetoDia: z
+    .number()
+    .optional()
+    .describe("Flores por dia (horário de Brasília) da regra de flor. Default 50, máximo 300."),
+  dia: z.string().optional().describe("Dia da estufa (AAAA-MM-DD, Brasília) pra action=estufa. Default hoje."),
   igUserId: z.string().optional().describe("IGSID da contraparte (vem do inbox). Pra thread e send."),
   text: z.string().optional().describe("Texto da resposta manual (send)."),
   limit: z.number().optional().describe("Máx de itens (inbox default 30, thread default 40)."),
@@ -98,6 +115,10 @@ export async function instagram(args: InstagramArgs): Promise<any> {
         isFallback: args.isFallback,
         active: args.active,
         priority: args.priority,
+        // Só vão quando presentes: o backend antigo recusa arg que não conhece.
+        ...(args.acao !== undefined ? { acao: args.acao } : {}),
+        ...(args.qualquerComentario !== undefined ? { qualquerComentario: args.qualquerComentario } : {}),
+        ...(args.tetoDia !== undefined ? { tetoDia: args.tetoDia } : {}),
       });
     }
 
@@ -131,6 +152,12 @@ export async function instagram(args: InstagramArgs): Promise<any> {
       return await convexAction("instagramDm:mcpListMedia", {
         sessionToken,
         limit: args.limit,
+      });
+
+    case "estufa":
+      return await convexQuery("igFlor:mcpEstufa", {
+        sessionToken,
+        ...(args.dia ? { dia: args.dia } : {}),
       });
   }
 }
