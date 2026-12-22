@@ -17,11 +17,13 @@ import { need } from "../schema.js";
  *   - thread: mensagens de uma conversa (igUserId do inbox)
  *   - send: responde uma conversa na mão (só com a janela aberta)
  *   - estufa: o dia da estufa (comentário que vira flor da Sintflora): flores
- *     por estado, teto de cada regra, as últimas e o jardim (quem disse sim)
+ *     por estado, teto de cada regra e as últimas, com o motivo da recusa
+ *   - estufa_threads: arma, ajusta ou pausa a estufa num post do Threads, onde
+ *     a imagem sai na própria resposta pública
  */
 
 export const instagramSchema = z.object({
-  action: z.enum(["rules", "rule_upsert", "rule_delete", "inbox", "thread", "send", "posts", "estufa"]),
+  action: z.enum(["rules", "rule_upsert", "rule_delete", "inbox", "thread", "send", "posts", "estufa", "estufa_threads"]),
   ruleId: z.string().optional().describe("Id da regra (rule_upsert pra editar, rule_delete)."),
   keyword: z
     .string()
@@ -81,6 +83,14 @@ export const instagramSchema = z.object({
     .number()
     .optional()
     .describe("Flores por dia (horário de Brasília) da regra de flor. Default 50, máximo 300."),
+  postUrl: z
+    .string()
+    .optional()
+    .describe("estufa_threads: o link do post no Threads (threads.com/@conta/post/CODIGO). Chamar de novo no mesmo post edita a regra."),
+  canal: z
+    .enum(["threads", "threads-pro"])
+    .optional()
+    .describe("estufa_threads: o canal do Distribution cuja conta é dona do post e responde (o @ do link tem que ser o dela). Default threads ao criar; pra pausar ou ajustar, não precisa repetir."),
   dia: z.string().optional().describe("Dia da estufa (AAAA-MM-DD, Brasília) pra action=estufa. Default hoje."),
   igUserId: z.string().optional().describe("IGSID da contraparte (vem do inbox). Pra thread e send."),
   text: z.string().optional().describe("Texto da resposta manual (send)."),
@@ -152,6 +162,15 @@ export async function instagram(args: InstagramArgs): Promise<any> {
       return await convexAction("instagramDm:mcpListMedia", {
         sessionToken,
         limit: args.limit,
+      });
+
+    case "estufa_threads":
+      return await convexMutation("threadsFlor:mcpArmarNoThreads", {
+        sessionToken,
+        postUrl: need(args.postUrl, "postUrl"),
+        ...(args.canal ? { canal: args.canal } : {}),
+        ...(args.tetoDia !== undefined ? { tetoDia: args.tetoDia } : {}),
+        ...(args.active !== undefined ? { active: args.active } : {}),
       });
 
     case "estufa":

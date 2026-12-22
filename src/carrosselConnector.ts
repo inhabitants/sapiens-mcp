@@ -21,7 +21,8 @@ import { describeConvexError, getSessionToken, touchSession } from "./convexClie
  *     completo abre peça de qualquer acervo público, e isso inclui +18.
  *   - Uma tool por verbo, com readOnlyHint/destructiveHint honestos: o
  *     diretório exige as duas marcas em toda tool, e tool multi-action não tem
- *     como declarar as duas com verdade.
+ *     como declarar as duas com verdade. Tool que troca o que já existe (o
+ *     texto, a foto do slide) é destructive; criar um carrossel novo não é.
  *   - As descrições são em inglês (o diretório é global e o revisor lê em
  *     inglês); o Claude responde na língua da pessoa.
  *
@@ -169,7 +170,7 @@ const TOOLS: Record<ToolName, ToolDef> = {
     description:
       "Puts a photo from the free bank (the id from search_photos) on one slide of the carousel, replacing the slide's current photo. Only layouts with requiresImage show it. Free.",
     readOnly: false,
-    destructive: false,
+    destructive: true,
     idempotent: true,
     handler: (a) =>
       carrossel({
@@ -203,6 +204,8 @@ export function buildCarrosselToolList() {
     const t = TOOLS[name];
     return {
       name,
+      // Na raiz (spec 2025-06-18) e nas anotações: o portal recusa tool sem title.
+      title: t.title,
       description: t.description,
       inputSchema: zodToJsonSchema(SCHEMAS[name] as any) as any,
       annotations: {

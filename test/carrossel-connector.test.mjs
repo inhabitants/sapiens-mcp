@@ -16,7 +16,6 @@ const handler = createSapiensRemoteHandler({
   surface: "carrossel",
   resourceMetadataPath: PRM_PATH,
   resourceUrl: "https://sapiens.test",
-  anonymousDiscovery: true,
 });
 const URL_MCP = "http://sapiens.test/api/mcp/carrossel";
 
@@ -54,8 +53,20 @@ const INIT = {
   params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } },
 };
 
-test("carrossel: initialize anônimo traz nome, instruções e só a capability de tools", async () => {
-  const res = await handler(rpc(INIT));
+const FICHA_PRM = new RegExp(`resource_metadata="https://sapiens.test${PRM_PATH}"`);
+
+// "Always required" no formulário do diretório: o Claude abre o login ao
+// adicionar o conector, então nem o handshake nem a lista saem sem sessão.
+test("carrossel: sem login, initialize e tools/list são 401 apontando a ficha PRM", async () => {
+  for (const msg of [INIT, { jsonrpc: "2.0", id: 5, method: "tools/list" }]) {
+    const res = await handler(rpc(msg));
+    assert.equal(res.status, 401, msg.method);
+    assert.match(res.headers.get("www-authenticate") || "", FICHA_PRM);
+  }
+});
+
+test("carrossel: initialize com login traz nome, instruções e só a capability de tools", async () => {
+  const res = await handler(rpc(INIT, { auth: true }));
   assert.equal(res.status, 200);
   const msg = await readRpc(res, 1);
   assert.equal(msg.result.serverInfo.name, "sint-carrossel");
@@ -66,7 +77,7 @@ test("carrossel: initialize anônimo traz nome, instruções e só a capability 
 });
 
 test("carrossel: tools/list é só o carrossel grátis, com as anotações que o diretório exige", async () => {
-  const res = await handler(rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }));
+  const res = await handler(rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, { auth: true }));
   const msg = await readRpc(res, 2);
   const tools = msg.result.tools;
   const nomes = tools.map((t) => t.name).sort();
@@ -79,7 +90,8 @@ test("carrossel: tools/list é só o carrossel grátis, com as anotações que o
     "update_carousel",
   ]);
   for (const t of tools) {
-    assert.ok(t.annotations.title, `${t.name} sem title`);
+    assert.ok(t.title, `${t.name} sem title`);
+    assert.equal(t.annotations.title, t.title);
     assert.equal(typeof t.annotations.readOnlyHint, "boolean", `${t.name} sem readOnlyHint`);
     assert.equal(typeof t.annotations.destructiveHint, "boolean", `${t.name} sem destructiveHint`);
   }
@@ -87,6 +99,8 @@ test("carrossel: tools/list é só o carrossel grátis, com as anotações que o
   assert.equal(porNome.get_carousel.readOnlyHint, true);
   assert.equal(porNome.search_photos.readOnlyHint, true);
   assert.equal(porNome.update_carousel.destructiveHint, true);
+  assert.equal(porNome.set_slide_photo.destructiveHint, true, "troca a foto que estava no slide");
+  assert.equal(porNome.create_carousel.destructiveHint, false);
   // Nada de geração nem de peça fora do banco: o handle img_… não entra.
   const texto = JSON.stringify(tools);
   assert.doesNotMatch(texto, /generate_image|auto_images|"handle"|Sinapse/);
@@ -97,7 +111,7 @@ test("carrossel: tools/call sem login é 401 apontando a ficha PRM própria", as
     rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_carousels", arguments: {} } }),
   );
   assert.equal(res.status, 401);
-  assert.match(res.headers.get("www-authenticate") || "", new RegExp(`resource_metadata="https://sapiens.test${PRM_PATH}"`));
+  assert.match(res.headers.get("www-authenticate") || "", FICHA_PRM);
 });
 
 test("carrossel: com backend fora, tools/call é fail-closed e não fala de saldo", async () => {
@@ -113,6 +127,6 @@ test("carrossel: com backend fora, tools/call é fail-closed e não fala de sald
 });
 
 test("carrossel: o endpoint do MCP completo não responde neste handler", async () => {
-  const res = await handler(rpc(INIT, { url: "http://sapiens.test/api/mcp/mcp" }));
+  const res = await handler(rpc(INIT, { auth: true, url: "http://sapiens.test/api/mcp/mcp" }));
   assert.notEqual(res.status, 200);
 });
