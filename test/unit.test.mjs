@@ -18,7 +18,8 @@ import { profileSchema } from "../dist/tools/profile.js";
 import { characterSchema } from "../dist/tools/character.js";
 import { communitySchema } from "../dist/tools/community.js";
 import { gallerySchema, lerPecaLocal, mimeDosBytes } from "../dist/tools/gallery.js";
-import { distributionSchema } from "../dist/tools/distribution.js";
+import { distribution, distributionSchema } from "../dist/tools/distribution.js";
+import { julgaLegenda } from "../dist/legenda.js";
 
 // ---------- describeConvexError ----------
 
@@ -457,6 +458,65 @@ test("distributionSchema: capa aceita as duas linhas e os ajustes do molde; cola
 
 // A assinatura do vídeo (23/09/2026): a chave da ficha pela conversa, e o
 // queue que já nasce assinado. signed é boolean de verdade, não string.
+const O_CARRO = `O guarda colou a multa no para-brisa e o carro de pele resolveu o recurso num espirro só.
+
+O melhor nem é o papel voando na cara dele, é a plateia atrás levantando os braços como se fosse gol. Vídeo gerado, caso alguém duvide do seguro desse veículo.`;
+
+test("legenda de obra: título passa, narração da cena é recusada nas contas da casa e do dono", () => {
+  const no = (channel, copy, resto = {}) => julgaLegenda({ channel, copy, categoria: "arte", temMidia: true, ...resto });
+  for (const t of ["Appeal filed.", "Nada a esconder", "Ele só levantou pra achar um lugar maior pra deitar."]) {
+    assert.equal(no("instagram-pro", t), null, t);
+  }
+  assert.match(no("instagram-pro", O_CARRO).recusa, /NÃO entrou na fila/);
+  assert.match(no("threads", "Uma linha.\nOutra linha.").recusa, /mais de uma linha/);
+  assert.match(no("instagram", "Vídeo gerado").recusa, /gerada/);
+  assert.match(no("threads-pro", "The AI sorted my cables").recusa, /IA/);
+  assert.match(no("threads", O_CARRO, { categoria: "personagem" }).recusa, /recusada/);
+  // Link e hashtag não contam, e "ia" minúsculo é verbo.
+  assert.equal(no("threads", `Eu ia embora https://www.sapiensinteticos.com/video/${"x".repeat(90)} #arte`), null);
+});
+
+test("legenda de obra: fora das contas da casa avisa, e o que explica por ofício passa", () => {
+  const no = (channel, resto = {}) => julgaLegenda({ channel, copy: O_CARRO, categoria: "arte", temMidia: true, ...resto });
+  assert.match(no("x-buffer").aviso, /LEGENDA DEMAIS/);
+  assert.match(no("bluesky-2").aviso, /LEGENDA DEMAIS/);
+  assert.match(no("instagram-pro", { categoria: undefined }).aviso, /se esta peça é obra/);
+  assert.equal(no("youtube"), null);
+  assert.equal(no("linkedin"), null);
+  assert.equal(no("instagram-3", { categoria: "personagem" }), null);
+  assert.equal(no("instagram-pro", { categoria: "tecnico" }), null);
+  assert.equal(no("instagram-pro", { aprovada: true }), null);
+  assert.equal(no("instagram-pro", { temMidia: false }), null);
+  assert.equal(no("instagram-pro", { format: "instagram_story" }), null);
+});
+
+test("sapiens_distribution queue: a recusa da legenda sai antes de tocar o servidor", async () => {
+  const chamadas = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (...a) => {
+    chamadas.push(a);
+    throw new Error("rede não devia ser chamada");
+  };
+  try {
+    await assert.rejects(
+      runWithSessionToken("token-de-teste", () =>
+        distribution({
+          action: "queue",
+          title: "Carro de pele",
+          channel: "instagram-pro",
+          categoria: "arte",
+          copy: O_CARRO,
+          assetUrl: "https://sapiensinteticos.b-cdn.net/a.mp4",
+        }),
+      ),
+      /Legenda recusada/,
+    );
+    assert.equal(chamadas.length, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test("distributionSchema: sign e queue aceitam signed", () => {
   assert.doesNotThrow(() =>
     distributionSchema.parse({ action: "sign", itemId: "k57abc", signed: true }),

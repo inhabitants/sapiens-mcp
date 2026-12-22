@@ -6,6 +6,7 @@ import {
   describeConvexError,
   getSessionToken,
 } from "../convexClient.js";
+import { julgaLegenda } from "../legenda.js";
 
 /**
  * sapiens_distribution: o Despachar peças pelo agente.
@@ -243,7 +244,13 @@ export const distributionSchema = z.object({
     .string()
     .optional()
     .describe(
-      "queue/edit: a legenda pronta pra colar, na voz de quem assina a peça. Sem em-dash. Em edit, troca a legenda inteira da peça da fila.",
+      "queue/edit: a legenda pronta pra colar, na voz de quem assina a peça. Sem em-dash. OBRA (categoria arte, e personagem nas contas da casa e do dono) leva UM título curto que dá curiosidade, e fim: não narra a cena, não aponta o melhor momento, não diz motor, prompt, duração nem que é IA. A imagem já conta. No instagram, instagram-pro, threads e threads-pro o queue RECUSA obra com legenda acima de 90 caracteres, com mais de uma linha ou que avisa que foi gerada. Peça garimpada da fila que já tem título curto mantém o título. Em edit, troca a legenda inteira da peça da fila.",
+    ),
+  legendaAprovada: z
+    .boolean()
+    .optional()
+    .describe(
+      "queue: true SÓ quando o dono viu esta legenda e quis assim, mesmo longa (crédito de parceiro, texto dele). Passa pela régua do título de obra. Rotina sem ninguém na conversa nunca usa.",
     ),
   replyText: z
     .string()
@@ -686,6 +693,15 @@ export async function distribution(args: DistributionArgs): Promise<any> {
   if (args.action === "queue") {
     if (!args.title) throw new Error("action=queue exige title.");
     if (!args.channel) throw new Error("action=queue exige channel.");
+    const legenda = julgaLegenda({
+      channel: args.channel,
+      copy: args.copy,
+      categoria: args.categoria,
+      format: args.format,
+      temMidia: !!(args.assetUrl || args.assets?.length || args.assetPageAssetId || args.assetPagePath),
+      aprovada: args.legendaAprovada,
+    });
+    if (legenda && "recusa" in legenda) throw new Error(legenda.recusa);
     const r: any = await convexMutation("distributionMcp:mcpQueueItem", {
       sessionToken,
       title: args.title,
@@ -717,14 +733,16 @@ export async function distribution(args: DistributionArgs): Promise<any> {
       categoria: args.categoria ?? undefined,
     });
     const jaSaiu = linhaDoJaSaiu(r.avisos);
+    const avisos = [jaSaiu, legenda?.aviso].filter(Boolean).join(" ");
     const fila = {
       itemId: r.itemId,
       status: "fila",
       voice: args.voice ?? "(derivado no servidor)",
       categoria: args.categoria ?? "(a régua chuta pelo título)",
-      ...(jaSaiu ? { aviso: jaSaiu, jaSaiuNaRede: r.avisos } : {}),
+      ...(avisos ? { aviso: avisos } : {}),
+      ...(jaSaiu ? { jaSaiuNaRede: r.avisos } : {}),
       instruction: [
-        jaSaiu,
+        avisos,
         "A peça está na fila do Distribution Workflow, não foi ao ar. Quem posta é a tela, em /experimentos/distribution-workflow.",
       ]
         .filter(Boolean)
