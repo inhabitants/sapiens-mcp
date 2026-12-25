@@ -185,7 +185,7 @@ export const pipelineSchema = z.object({
         z.object({
           n: z.number().describe("número do beat na espinha (1 a 9)"),
           slots: z
-            .record(z.string())
+            .record(z.string(), z.string())
             .describe("só os slots de PROSA daquele beat (title/body/punch/tagline...), já contados e na voz"),
         }),
       ),

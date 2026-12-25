@@ -87,7 +87,7 @@ function startServer(extraEnv = {}) {
   // lista cheia, o contrato completo.
   const child = spawn(process.execPath, [SERVER], {
     stdio: ["pipe", "pipe", "pipe"],
-    env: { ...process.env, SAPIENS_TIER_OVERRIDE: "admin", ...extraEnv },
+    env: { ...process.env, SAPIENS_TIER_OVERRIDE: "admin", SAPIENS_MCP_SEM_NAVEGADOR: "1", ...extraEnv },
   });
   const pending = new Map();
   let buf = "";
@@ -164,6 +164,24 @@ test("handshake declara serverInfo + instructions", async () => {
       "tools.listChanged declarado (tools/list por tier notifica mudança)",
     );
     assert.ok(init.result.capabilities?.prompts, "declara capability prompts");
+  } finally {
+    srv.child.kill();
+  }
+});
+
+test("stdio: mensagem acima de 10 MB é lida (vídeo em base64 pra galeria)", async () => {
+  const srv = startServer();
+  try {
+    await srv.request(1, "initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "contract-test", version: "0" },
+    });
+    const res = await srv.request(2, "tools/call", {
+      name: "sapiens_skill",
+      arguments: { action: "list", name: "x".repeat(11 * 1024 * 1024) },
+    });
+    assert.ok(res.result && !res.result.isError);
   } finally {
     srv.child.kill();
   }

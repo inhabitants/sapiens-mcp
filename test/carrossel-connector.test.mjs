@@ -101,6 +101,7 @@ test("carrossel: tools/list é só o carrossel grátis, com as anotações que o
   assert.equal(porNome.update_carousel.destructiveHint, true);
   assert.equal(porNome.set_slide_photo.destructiveHint, true, "troca a foto que estava no slide");
   assert.equal(porNome.create_carousel.destructiveHint, false);
+  assert.deepEqual(tools.find((t) => t.name === "update_carousel").inputSchema.required, ["carouselId"]);
   // Nada de geração nem de peça fora do banco: o handle img_… não entra.
   const texto = JSON.stringify(tools);
   assert.doesNotMatch(texto, /generate_image|auto_images|"handle"|Sinapse/);

@@ -1,4 +1,4 @@
-// Testes do transporte REMOTO (streamable HTTP via mcp-handler): o handler é
+// Testes do transporte REMOTO (streamable HTTP): o handler é
 // um fetch handler puro (Request -> Response), então dá pra exercitar em
 // processo, sem Next e sem rede. CONVEX_URL aponta pra uma porta morta ANTES
 // do import: qualquer lookup (tier) falha na hora -> tier desconhecido ->
@@ -74,9 +74,54 @@ test("remoto: initialize com bearer devolve serverInfo + instructions", async ()
       msg.result.instructions.length > 100,
     "instructions viajam no handshake remoto",
   );
-  assert.ok(msg.result?.capabilities?.tools, "capability tools");
-  assert.ok(msg.result?.capabilities?.prompts, "capability prompts");
-  assert.ok(msg.result?.capabilities?.resources, "capability resources");
+  assert.deepEqual(
+    msg.result?.capabilities,
+    { tools: {}, prompts: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } },
+    "sem listChanged: sem sessão não há por onde notificar",
+  );
+});
+
+test("remoto: pedido torto com token inventado recebe resposta em vez de ficar preso", async () => {
+  const manda = (method, body) => handler(new Request(URL_MCP, { method, headers: rpc(INIT).headers, body }));
+  for (const corpo of ["{", ""]) {
+    const res = await manda("POST", corpo);
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error.code, -32700);
+  }
+  for (const metodo of ["GET", "HEAD", "PUT", "DELETE"]) {
+    const res = await manda(metodo);
+    assert.equal(res.status, 405, metodo);
+    assert.equal(res.headers.get("allow"), "POST");
+  }
+  const ping = { jsonrpc: "2.0", id: 9, method: "ping" };
+  const cancela = { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 9 } };
+  const lote = await readRpcResponse(await handler(rpc([ping, cancela])), 9);
+  assert.deepEqual(lote.result, {}, "o lote que cancela o próprio pedido ainda responde");
+});
+
+test("remoto: corpo até 4,5 MB passa, acima volta 413 sem ler o resto", async () => {
+  const MB = 1024 * 1024;
+  const manda = (body, tamanho) => {
+    const headers = new Headers(rpc(INIT).headers);
+    if (tamanho) headers.set("content-length", String(tamanho));
+    return handler(new Request(URL_MCP, { method: "POST", headers, body, duplex: "half" }));
+  };
+  const cheio = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { a: "x".repeat(4.4 * MB) } });
+  const cabe = await manda(cheio, cheio.length);
+  assert.equal(cabe.status, 200, "o teto do SDK é 4 MB, o nosso é o da Vercel");
+  await cabe.text();
+  assert.equal((await manda("{}", 5 * MB)).status, 413, "tamanho declarado");
+
+  let lido = 0;
+  const semTamanho = new ReadableStream({
+    pull(c) {
+      if (lido >= 8 * MB) return c.close();
+      lido += 65_536;
+      c.enqueue(new Uint8Array(65_536));
+    },
+  });
+  assert.equal((await manda(semTamanho)).status, 413);
+  assert.ok(lido < 5 * MB, `leu ${lido} bytes`);
 });
 
 // As skills da casa no remoto: paridade com o stdio. Não passam pelo gate de
@@ -235,6 +280,46 @@ test("anônimo: initialize e tools/list sem bearer respondem, com o catálogo de
   assert.equal(res.status, 200);
   const tools = (await readRpcResponse(res, 6)).result?.tools;
   assert.equal(tools.length, 30, "sem sessão lista o tier user, nunca as de admin");
+});
+
+test("lote: acima de 10 mensagens volta 400 sem responder nenhuma, com e sem bearer", async () => {
+  // 300 tools/list num POST anônimo de 15 KB devolviam 69 MB, e o teto por minuto conta request.
+  const lote = (n) => Array.from({ length: n }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "tools/list" }));
+  for (const auth of [false, true]) {
+    const res = await anonHandler(rpc(lote(11), { auth }));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error.code, -32600);
+  }
+  const cabe = await anonHandler(rpc(lote(10), { auth: false }));
+  assert.equal(cabe.status, 200);
+  await cabe.text();
+});
+
+test("itens: lista ou registro gigante volta 400 antes da biblioteca, com token inventado ou sem", async () => {
+  // Até a 1.31 a biblioteca guardava um erro por item antes da nossa checagem de sessão: 3 MB pediam 2,7 GB de memória.
+  const icones = (n) => ({ ...INIT, params: { ...INIT.params, clientInfo: { name: "x", version: "0", icons: Array(n).fill(0) } } });
+  const registro = {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "prompts/get",
+    params: { name: "x", arguments: Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [`a${i}`, 0])) },
+  };
+  for (const corpo of [icones(10_001), registro, [icones(10_001)]]) {
+    for (const auth of [false, true]) {
+      const res = await anonHandler(rpc(corpo, { auth }));
+      assert.equal(res.status, 400);
+      assert.equal((await res.json()).error.code, -32600);
+    }
+  }
+  const cabe = await anonHandler(rpc(icones(9_000)));
+  assert.equal(cabe.status, 200, "abaixo do teto quem responde é a biblioteca");
+  assert.ok((await cabe.text()).length < 10_000, "e ela para em 10 erros: eram 2 MB de resposta");
+});
+
+test("anônimo: corpo acima de 64 KB não é lido como descoberta, e com bearer passa", async () => {
+  const gordo = { ...INIT, params: { ...INIT.params, clientInfo: { name: "x".repeat(70_000), version: "0" } } };
+  assert.equal((await anonHandler(rpc(gordo, { auth: false }))).status, 401);
+  assert.equal((await anonHandler(rpc(gordo))).status, 200);
 });
 
 test("anônimo: tools/call sem bearer segue 401 apontando o PRM", async () => {

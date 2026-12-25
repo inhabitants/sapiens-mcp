@@ -1,4 +1,5 @@
-import { createMcpHandler, withMcpAuth } from "mcp-handler";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { runWithClientHint } from "./clientIdentity.js";
 import {
   CallToolRequestSchema,
@@ -8,7 +9,6 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import {
   buildToolList,
@@ -22,6 +22,7 @@ import {
   CARROSSEL_INSTRUCTIONS,
   CARROSSEL_SERVER_NAME,
 } from "./carrosselConnector.js";
+import { motivoDaFalha } from "./motivoDaFalha.js";
 import {
   listSkillResources,
   readSkillResource,
@@ -37,9 +38,9 @@ import {
 import { MCP_VERSION } from "./version.js";
 
 /**
- * Transporte REMOTO do sapiens-mcp: streamable HTTP via `mcp-handler`, pensado
- * pra rota /api/mcp do Next na Vercel (mas é um fetch handler puro, Request ->
- * Response, então roda e TESTA fora do Next).
+ * Transporte REMOTO do sapiens-mcp: streamable HTTP pelo transporte web do SDK
+ * oficial, pensado pra rota /api/mcp do Next na Vercel (mas é um fetch handler
+ * puro, Request -> Response, então roda e TESTA fora do Next).
  *
  * PROTEÇÃO (o endpoint fica exposto na internet; regra do dono: obrigatório
  * login VÁLIDO e saldo na conta pra usar, Sinapses ou o dólar da API):
@@ -120,19 +121,91 @@ const ANONYMOUS_METHODS = new Set([
   "skills/list",
 ]);
 
-/** POST sem Authorization cujas mensagens JSON-RPC são todas de descoberta. */
-async function isAnonymousDiscovery(req: Request): Promise<boolean> {
-  if (req.method !== "POST" || req.headers.has("authorization")) return false;
-  try {
-    const body = await req.clone().json();
-    const msgs = Array.isArray(body) ? body : [body];
-    return (
-      msgs.length > 0 &&
-      msgs.every((m) => typeof m?.method === "string" && ANONYMOUS_METHODS.has(m.method))
-    );
-  } catch {
-    return false;
+/**
+ * Mensagens por lote JSON-RPC. O rate limit conta request, e o tools/list
+ * responde ~230 KB: sem este teto, um POST anônimo de 15 KB pedia 300 listas e
+ * levava 69 MB (24/12/2026).
+ */
+const LOTE_MAX = 10;
+/** Corpo de quem chega sem bearer: o handshake e as listas cabem folgados. */
+const CORPO_ANONIMO_MAX = 64 * 1024;
+/** O teto da Vercel. Fora dela, é a leitura que para aqui (GHSA-f897-62hf-6gxq). */
+const CORPO_MAX = 4.5 * 1024 * 1024;
+
+/**
+ * Itens de lista mais chaves de objeto num corpo só. O SDK valida o pedido ANTES
+ * da nossa checagem de sessão, e até a 1.31 guardava um erro por item
+ * (GHSA-46jr-4wx8-v453): com token inventado, 3 MB de ícones no initialize
+ * pediam 2,7 GB de memória (24/12/2026). A 1.32 para em 10 erros por lista; o
+ * teto fica como segunda porta. A maior aula da casa tem uns 800.
+ */
+const ITENS_MAX = 10_000;
+
+function passaDeItens(corpo: unknown): boolean {
+  let itens = 0;
+  const pilha = [corpo];
+  while (pilha.length > 0) {
+    const atual = pilha.pop();
+    if (!atual || typeof atual !== "object") continue;
+    const filhos: unknown[] = Array.isArray(atual) ? atual : Object.values(atual);
+    itens += filhos.length;
+    if (itens > ITENS_MAX) return true;
+    for (const filho of filhos) if (filho && typeof filho === "object") pilha.push(filho);
   }
+  return false;
+}
+
+/** O corpo de um POST. `json` fica undefined quando ele não é JSON ou a leitura caiu no meio. */
+type Corpo = { bytes: number; json: unknown };
+
+/** Lê uma vez só e para no teto (null). Sem cancelar o stream: cancelar derruba a conexão antes do 413 sair. */
+async function leCorpo(req: Request): Promise<Corpo | null> {
+  if (Number(req.headers.get("content-length")) > CORPO_MAX) return null;
+  const pedacos: Uint8Array[] = [];
+  let bytes = 0;
+  try {
+    for await (const pedaco of req.body?.values({ preventCancel: true }) ?? []) {
+      bytes += pedaco.byteLength;
+      if (bytes > CORPO_MAX) return null;
+      pedacos.push(pedaco);
+    }
+    // TextDecoder e não Buffer.toString: ele tira o BOM, que o JSON.parse recusa.
+    return { bytes, json: JSON.parse(new TextDecoder().decode(Buffer.concat(pedacos))) };
+  } catch {
+    return { bytes, json: undefined };
+  }
+}
+
+/** Por que o corpo não chega à biblioteca, ou null. */
+function motivoDaRecusa(corpo: unknown): string | null {
+  if (Array.isArray(corpo) && corpo.length > LOTE_MAX) {
+    return `Lote grande demais: no máximo ${LOTE_MAX} mensagens por request.`;
+  }
+  return passaDeItens(corpo) ? `Pedido grande demais: no máximo ${ITENS_MAX} itens por request.` : null;
+}
+
+function rpcErro(status: number, code: number, message: string, headers?: Record<string, string>): Response {
+  return Response.json({ jsonrpc: "2.0", error: { code, message }, id: null }, { status, headers });
+}
+
+/** POST sem Authorization cujas mensagens JSON-RPC são todas de descoberta. */
+function isAnonymousDiscovery(req: Request, { bytes, json }: Corpo): boolean {
+  if (req.headers.has("authorization") || bytes > CORPO_ANONIMO_MAX) return false;
+  const msgs: any[] = Array.isArray(json) ? json : [json];
+  return (
+    msgs.length > 0 &&
+    msgs.every((m) => typeof m?.method === "string" && ANONYMOUS_METHODS.has(m.method))
+  );
+}
+
+/**
+ * O bearer da request. Aqui só a forma, sem rede: a validação de VERDADE
+ * acontece por request contra o Convex (resolveRemoteSession) e por função
+ * (requireMcpUser).
+ */
+function bearerDe(req: Request): string | undefined {
+  const [tipo, token] = (req.headers.get("authorization") ?? "").split(" ");
+  return tipo?.toLowerCase() === "bearer" && token && token.length >= 9 ? token : undefined;
 }
 
 function tooMany(msg: string): Response {
@@ -232,6 +305,9 @@ function remoteSessionError(action: string) {
 
 // ---------- telemetria (fire-and-forget, nunca derruba a chamada) ----------
 
+/** Nome de tool ou de action. O que o agente inventou no lugar não vai pro log. */
+const NOME = /^[\w-]{1,64}$/;
+
 function logUsage(fields: {
   tool: string;
   action: string | null;
@@ -239,29 +315,35 @@ function logUsage(fields: {
   ms: number;
   tier: string;
   token: string;
-}): void {
+  /** Código da falha (motivoDaFalha.ts); ausente quando deu certo. */
+  motivo?: string;
+}): Promise<void> {
+  const tool = NOME.test(fields.tool) ? fields.tool : "desconhecida";
+  const action = fields.action === null || NOME.test(fields.action) ? fields.action : "invalida";
   // Linha estruturada pros logs da Vercel (sem token, nunca).
   console.log(
     JSON.stringify({
       src: "sapiens-mcp-remote",
       v: MCP_VERSION,
-      tool: fields.tool,
-      action: fields.action,
+      tool,
+      action,
       ok: fields.ok,
       ms: fields.ms,
       tier: fields.tier,
+      motivo: fields.motivo,
     }),
   );
   // Registro por usuário no Convex (identidade do próprio token; requireMcpUser
   // no servidor). Se a função ainda não existir no deploy, falha em silêncio.
-  convexMutation("mcpUsage:logCall", {
+  return convexMutation("mcpUsage:logCall", {
     sessionToken: fields.token,
-    tool: fields.tool,
-    action: fields.action ?? undefined,
+    tool,
+    action: action ?? undefined,
     ok: fields.ok,
     ms: Math.round(fields.ms),
     transport: "remote",
-  }).catch(() => {});
+    motivo: fields.motivo,
+  }, { semFila: true }).catch(() => {});
 }
 
 // ---------- o conector do carrossel (superfície enxuta do diretório) ----------
@@ -275,8 +357,11 @@ const MSG_CARROSSEL_INVALID =
  * (é a conta da pessoa que guarda o carrossel), mas o gate de SALDO não vale:
  * nada aqui cobra, e quem chega pelo diretório pode ter conta zerada.
  */
-function initCarrosselServer(mcp: McpServer): void {
-  const s = mcp.server;
+function carrosselServer(): Server {
+  const s = new Server(
+    { name: CARROSSEL_SERVER_NAME, version: MCP_VERSION },
+    { capabilities: { tools: {} }, instructions: CARROSSEL_INSTRUCTIONS },
+  );
 
   s.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: buildCarrosselToolList(),
@@ -304,17 +389,31 @@ function initCarrosselServer(mcp: McpServer): void {
       ms: Date.now() - t0,
       tier: session.tier,
       token,
+      motivo: motivoDaFalha(result),
     });
     return result;
   });
+  return s;
 }
 
 // ---------- o servidor MCP (registry compartilhado com o stdio) ----------
 
-function initServer(mcp: McpServer): void {
-  // Registra os handlers direto no Server de baixo nível: paridade exata com o
-  // stdio (mesmo registry, mesmo dispatch), sem redeclarar tool a tool.
-  const s = mcp.server;
+function sapiensServer(): Server {
+  // O Server de baixo nível, como no stdio: paridade exata (mesmo registry, mesmo
+  // dispatch), sem redeclarar tool a tool. O McpServer não serve: desde a 1.32 ele
+  // registra por conta própria o que a capability declara, e o initialize mudaria.
+  const s = new Server(
+    { name: "mcp-sapiens", version: MCP_VERSION },
+    {
+      capabilities: {
+        tools: {},
+        prompts: {},
+        resources: {},
+        extensions: SKILLS_EXTENSION_CAPABILITY,
+      },
+      instructions: SAPIENS_INSTRUCTIONS,
+    },
+  );
 
   s.setRequestHandler(ListToolsRequestSchema, async (_req, extra) => {
     // Descoberta anônima (ver anonymousDiscovery): sem bearer não há sessão a
@@ -363,6 +462,7 @@ function initServer(mcp: McpServer): void {
     const name = req.params.name;
     const args = (req.params.arguments ?? {}) as Record<string, unknown>;
     const token = getSessionToken();
+    const action = typeof args.action === "string" ? args.action : null;
 
     // login/logout mexem no store em disco do HOST: sem sentido (e errado) num
     // servidor multi-tenant. A identidade remota é o bearer, ponto.
@@ -393,6 +493,10 @@ function initServer(mcp: McpServer): void {
       name !== "sapiens_meta" &&
       name !== "sapiens_skill"
     ) {
+      // Barrada na porta também conta: é a falha que diz quem quis usar e não pôde.
+      // Com await porque aqui a resposta sai na hora, e a Vercel pode congelar a
+      // função antes de o registro chegar.
+      await logUsage({ tool: name, action, ok: false, ms: 0, tier: session.tier, token, motivo: "sem_saldo" });
       return isErrorResult(MSG_NO_BALANCE);
     }
 
@@ -400,13 +504,43 @@ function initServer(mcp: McpServer): void {
     const result = await callTool(name, args);
     logUsage({
       tool: name,
-      action: typeof args.action === "string" ? args.action : null,
+      action,
       ok: !result.isError,
       ms: Date.now() - t0,
       tier: session.tier,
       token,
+      motivo: motivoDaFalha(result),
     });
     return result;
+  });
+  return s;
+}
+
+// ---------- o transporte (streamable HTTP, sem sessão) ----------
+
+/**
+ * Um Server e um transporte novos por POST: nada fica guardado entre um pedido e
+ * outro. A resposta sai em SSE, sem o keep-alive que a 1.32 manda por padrão a
+ * cada 15 s: é o que os clientes conectados já recebem.
+ */
+async function responde(
+  req: Request,
+  corpo: unknown,
+  server: Server,
+  token?: string,
+): Promise<Response> {
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    keepAliveMs: 0,
+  });
+  await server.connect(transport);
+  return transport.handleRequest(req, {
+    // Sem sessão, cancelar só alcança o próprio lote, e o SDK não responde o que
+    // foi cancelado: a resposta nunca fecharia.
+    parsedBody: Array.isArray(corpo)
+      ? corpo.filter((m) => m?.method !== "notifications/cancelled")
+      : corpo,
+    authInfo: token ? { token, clientId: "sapiens-remote", scopes: [] } : undefined,
   });
 }
 
@@ -423,9 +557,6 @@ export type SapiensRemoteOptions = {
    * o conector enxuto do diretório (carrosselConnector.ts), sem gate de saldo.
    */
   surface?: "full" | "carrossel";
-  /** Teto em segundos do streaming de uma request (default 300, teto Vercel Pro). */
-  maxDuration?: number;
-  verboseLogs?: boolean;
   /**
    * OAuth discovery (RFC 9728). Quando setados, o 401 sai com o header
    * WWW-Authenticate apontando pro Protected Resource Metadata, o que habilita
@@ -459,8 +590,8 @@ export type SapiensRemoteOptions = {
 /**
  * Cria o fetch handler (Request -> Response) do MCP remoto. Exporte como
  * GET/POST/DELETE numa rota Next, ou sirva com qualquer runtime que fale
- * fetch. SSE fica desligado (transporte legado, exigiria Redis); é streamable
- * HTTP puro em <basePath>/mcp.
+ * fetch. É streamable HTTP puro em <basePath>/mcp; o transporte SSE legado não
+ * existe aqui.
  */
 export function createSapiensRemoteHandler(
   opts: SapiensRemoteOptions,
@@ -477,76 +608,23 @@ export function createSapiensRemoteHandler(
   if (!opts.basePath && !opts.endpoint) {
     throw new Error("createSapiensRemoteHandler: passe basePath ou endpoint.");
   }
-  const carrosselSurface = opts.surface === "carrossel";
-  const base = createMcpHandler(
-    carrosselSurface ? initCarrosselServer : initServer,
-    carrosselSurface
-      ? {
-          serverInfo: { name: CARROSSEL_SERVER_NAME, version: MCP_VERSION },
-          capabilities: { tools: {} },
-          instructions: CARROSSEL_INSTRUCTIONS,
-        }
-      : {
-          serverInfo: { name: "mcp-sapiens", version: MCP_VERSION },
-          capabilities: {
-            tools: {},
-            prompts: {},
-            resources: {},
-            // O SDK v1 não tipa `extensions`, mas devolve o objeto cru no initialize.
-            ...({ extensions: SKILLS_EXTENSION_CAPABILITY } as object),
-          },
-          instructions: SAPIENS_INSTRUCTIONS,
-        },
-    {
-      ...(opts.endpoint
-        ? { streamableHttpEndpoint: opts.endpoint }
-        : { basePath: opts.basePath }),
-      maxDuration: opts.maxDuration ?? 300,
-      disableSse: true,
-      verboseLogs: opts.verboseLogs ?? false,
-    },
-  );
+  const endpoint = opts.endpoint || `${opts.basePath!.replace(/\/$/, "")}/mcp`;
+  const criaServer = opts.surface === "carrossel" ? carrosselServer : sapiensServer;
 
-  // O withMcpAuth valida o bearer e pendura em req.auth ANTES de chamar o
-  // inner; o inner aplica o teto por token e embrulha TODO o processamento da
-  // request no contexto do token (é daí que o getSessionToken de cada handler
-  // resolve).
-  const inner = (req: Request): Promise<Response> | Response => {
-    const token = (req as any).auth?.token as string | undefined;
-    if (!token) return base(req);
-    if (!tokenLimiter.hit(token)) {
-      return tooMany(
-        "Muitas requisições dessa sessão num minuto. Espere um pouco e tente de novo.",
-      );
-    }
-    // Stateless: o initialize não fica entre requests, então a pista do client
-    // aqui é o User-Agent (prefixo "ua:" avisa o backend que é pista, não nome).
-    const ua = req.headers.get("user-agent") ?? undefined;
-    return runWithSessionToken(token, () =>
-      runWithClientHint(ua ? `ua:${ua}` : undefined, () => base(req)),
-    );
+  // O 401 que habilita o discovery OAuth (RFC 9728) quando o app configura o PRM.
+  // O access_token é o mesmo sessionToken bearer (o OAuth só o emite).
+  const semLogin = (req: Request): Response => {
+    const prm =
+      (opts.resourceUrl ?? new URL(req.url).origin) +
+      (opts.resourceMetadataPath ?? "/.well-known/oauth-protected-resource");
+    const erro = { error: "invalid_token", error_description: "No authorization provided" };
+    return Response.json(erro, {
+      status: 401,
+      headers: {
+        "www-authenticate": `Bearer error="${erro.error}", error_description="${erro.error_description}", resource_metadata="${prm}"`,
+      },
+    });
   };
-
-  const authed = withMcpAuth(
-    inner,
-    (_req, bearerToken) => {
-      // Shape-check só (sem rede): a validação de VERDADE acontece por request
-      // contra o Convex (resolveRemoteSession) e por função (requireMcpUser).
-      if (!bearerToken || bearerToken.length < 9) return undefined;
-      return {
-        token: bearerToken,
-        clientId: "sapiens-remote",
-        scopes: [],
-      };
-    },
-    {
-      required: true,
-      // Habilita o discovery OAuth no 401 (RFC 9728) quando o app configura o
-      // PRM. O access_token é o mesmo sessionToken bearer (o OAuth só o emite).
-      resourceMetadataPath: opts.resourceMetadataPath,
-      resourceUrl: opts.resourceUrl,
-    },
-  );
 
   return async (req: Request): Promise<Response> => {
     const ip = clientIp(req);
@@ -558,13 +636,37 @@ export function createSapiensRemoteHandler(
         "Muitas tentativas de autenticação inválidas desse IP. Espere um minuto.",
       );
     }
-    if (opts.anonymousDiscovery && (await isAnonymousDiscovery(req))) {
-      return base(req);
-    }
-    const res = await authed(req);
-    if (res.status === 401) {
+
+    const corpo = req.method === "POST" ? await leCorpo(req) : undefined;
+    if (corpo === null) return rpcErro(413, -32600, "Corpo grande demais: no máximo 4,5 MB por request.");
+    const motivo = motivoDaRecusa(corpo?.json);
+    if (motivo) return rpcErro(400, -32600, motivo);
+
+    const token = bearerDe(req);
+    if (!token && !(opts.anonymousDiscovery && corpo && isAnonymousDiscovery(req, corpo))) {
       authFailLimiter.hit(ip);
+      return semLogin(req);
     }
-    return res;
+    if (token && !tokenLimiter.hit(token)) {
+      return tooMany(
+        "Muitas requisições dessa sessão num minuto. Espere um pouco e tente de novo.",
+      );
+    }
+
+    if (new URL(req.url).pathname !== endpoint) return new Response("Not found", { status: 404 });
+    if (!corpo) return rpcErro(405, -32000, "Method not allowed.", { allow: "POST" });
+    if (corpo.json === undefined) return rpcErro(400, -32700, "Parse error: Invalid JSON");
+    if (!token) return responde(req, corpo.json, criaServer());
+
+    // TODO o processamento da request roda no contexto do token: é daí que o
+    // getSessionToken de cada handler resolve. Stateless: o initialize não fica
+    // entre requests, então a pista do client aqui é o User-Agent (prefixo "ua:"
+    // avisa o backend que é pista, não nome).
+    const ua = req.headers.get("user-agent") ?? undefined;
+    return runWithSessionToken(token, () =>
+      runWithClientHint(ua ? `ua:${ua}` : undefined, () =>
+        responde(req, corpo.json, criaServer(), token),
+      ),
+    );
   };
 }

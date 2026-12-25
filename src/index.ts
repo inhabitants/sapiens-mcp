@@ -36,18 +36,23 @@ import {
 } from "./skills.js";
 import { convexMutation, getSessionToken } from "./convexClient.js";
 import { runWithClientHint } from "./clientIdentity.js";
+import { motivoDaFalha } from "./motivoDaFalha.js";
+import { comLogin, entrarPeloNavegador, nomeDoCliente, temNavegador } from "./loginNavegador.js";
+import { registrarPortaDeLogin } from "./portaDeLogin.js";
 
 // Telemetria stdio (fire-and-forget, NUNCA derruba a chamada). O stdio sempre
 // foi caixa-preta (cada cliente roda a própria cópia via npx), então o
 // transporte que mais roda — Helen/Cursor/Gemini CLI — era invisível na
 // mcpUsage, que só via o remoto. Loga o MESMO shape que o remote.ts, com
 // transport:"stdio". Identidade do login local (getSessionToken), nunca args
-// (só tool/action/ok/ms). Opt-out por SAPIENS_MCP_NO_TELEMETRY=1.
+// (só tool/action/ok/ms e, na falha, o código do motivo, que nunca é o texto do
+// erro: ver motivoDaFalha.ts). Opt-out por SAPIENS_MCP_NO_TELEMETRY=1.
 function logStdioUsage(fields: {
   tool: string;
   action: string | null;
   ok: boolean;
   ms: number;
+  motivo?: string;
 }): void {
   try {
     if (process.env.SAPIENS_MCP_NO_TELEMETRY === "1") return;
@@ -60,7 +65,8 @@ function logStdioUsage(fields: {
       ok: fields.ok,
       ms: Math.round(fields.ms),
       transport: "stdio",
-    }).catch(() => {});
+      motivo: fields.motivo,
+    }, { semFila: true }).catch(() => {});
   } catch {
     // telemetria nunca vira erro pro cliente
   }
@@ -78,8 +84,7 @@ const server = new Server(
       tools: { listChanged: true },
       prompts: {},
       resources: {},
-      // O SDK v1 não tipa `extensions`, mas devolve o objeto cru no initialize.
-      ...({ extensions: SKILLS_EXTENSION_CAPABILITY } as object),
+      extensions: SKILLS_EXTENSION_CAPABILITY,
     },
     instructions: SAPIENS_INSTRUCTIONS,
   },
@@ -124,15 +129,26 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   // O client do handshake (clientInfo.name) viaja com a chamada: é o que
   // deixa o backend dizer "MCP (Claude)" em vez de "MCP (agente)".
   const result = await runWithClientHint(server.getClientVersion()?.name, () =>
-    callTool(name, args),
+    comLogin(
+      () => callTool(name, args),
+      () => entrarPeloNavegador({ cliente: nomeDoCliente(server.getClientVersion()?.name) }),
+    ),
   );
   logStdioUsage({
     tool: name,
     action: typeof args.action === "string" ? args.action : null,
     ok: !result.isError,
     ms: Date.now() - t0,
+    motivo: motivoDaFalha(result),
   });
   return result;
+});
+
+// sapiens_meta action=login sem código: abre a página de login nesta máquina.
+registrarPortaDeLogin({
+  disponivel: temNavegador,
+  entrar: () =>
+    entrarPeloNavegador({ cliente: nomeDoCliente(server.getClientVersion()?.name), reabrir: true }),
 });
 
 // Tier mudou de um jeito que altera a lista visível (login/logout/probe):
@@ -141,7 +157,12 @@ onTierVisibilityChange(() => {
   server.sendToolListChanged().catch(() => {});
 });
 
-const transport = new StdioServerTransport();
+// Sem o teto de 10 MB por mensagem que o SDK 1.32 trouxe: estourar fecha o
+// servidor, e a galeria aceita peça em base64 (um vídeo de 60 MB chega com 80).
+// Quem escreve neste stdin é o cliente da própria pessoa.
+const transport = new StdioServerTransport(process.stdin, process.stdout, {
+  maxBufferSize: Infinity,
+});
 await server.connect(transport);
 // Descobre o tier em background (não bloqueia handshake nem tools/list).
 probeTierInBackground();

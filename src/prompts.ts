@@ -26,8 +26,8 @@ export const SAPIENS_PROMPTS: SapiensPrompt[] = [
     arguments: [],
     build: () =>
       "Chame sapiens_meta action=start e me apresente o resultado na voz da casa: " +
-      "se eu não estiver conectado, me guie no login (código de " +
-      "sapiensinteticos.com/conectar-claude); se estiver, mostre saldo, tier e os " +
+      "se eu não estiver conectado, rode sapiens_meta action=login, que abre a " +
+      "página de login no meu navegador; se estiver, mostre saldo, tier e os " +
       "primeiros poderes com um exemplo pronto de cada. Termine sugerindo por onde começar.",
   },
   {

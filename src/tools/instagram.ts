@@ -16,8 +16,9 @@ import { need } from "../schema.js";
  *   - inbox: threads recentes com a janela de 24h de cada (canReply)
  *   - thread: mensagens de uma conversa (igUserId do inbox)
  *   - send: responde uma conversa na mão (só com a janela aberta)
- *   - estufa: o dia da estufa (comentário que vira flor da Sintflora): flores
- *     por estado, teto de cada regra e as últimas, com o motivo da recusa
+ *   - estufa: o dia da estufa (comentário que vira imagem): peças por estado,
+ *     estilo e teto de cada regra, o que a nuvem custou e as últimas, com o
+ *     motivo da recusa
  *   - estufa_threads: arma, ajusta ou pausa a estufa num post do Threads, onde
  *     a imagem sai na própria resposta pública
  */
@@ -70,19 +71,25 @@ export const instagramSchema = z.object({
   active: z.boolean().optional().describe("Regra ativa (default true)."),
   priority: z.number().optional().describe("Menor casa primeiro (default 100)."),
   acao: z
-    .enum(["flor", "texto"])
+    .enum(["imagem", "flor", "texto"])
     .optional()
     .describe(
-      "Ação da regra. 'flor' = ESTUFA: o comentário vira imagem da Sintflora gerada na placa da casa, passa pelos juízes e chega no direct (a reply vira o aviso 'tua flor abriu, quer ver?', e precisa terminar em pergunta; vazia usa o texto da casa). 'texto' tira a ação. Só vale em comentário.",
+      "Ação da regra. 'imagem' = ESTUFA: a frase do comentário vira imagem no estilo da `receita`, passa pelos juízes e chega no direct (a reply vira o aviso 'quer ver?', e precisa terminar em pergunta; vazia usa o texto da casa). Desenha a placa da casa, e a nuvem quando ela não pega. 'flor' é o nome antigo da mesma ação. 'texto' tira a ação. Só vale em comentário.",
+    ),
+  receita: z
+    .string()
+    .optional()
+    .describe(
+      "rule_upsert e estufa_threads: o estilo da imagem. sintflora (uma parte da cena vira flor; é o padrão), tinta (a coisa que a pessoa escreve cria pernas) ou cidades (o lugar ou a coisa vira uma cidade colossal, no Big Cities). Estilo que não existe volta com a lista dos que existem.",
     ),
   qualquerComentario: z
     .boolean()
     .optional()
-    .describe("Casa QUALQUER comentário do post, sem keyword. Exige mediaId e acao=flor."),
+    .describe("Casa QUALQUER comentário do post, sem keyword. Exige mediaId e acao=imagem."),
   tetoDia: z
     .number()
     .optional()
-    .describe("Flores por dia (horário de Brasília) da regra de flor. Default 50, máximo 300."),
+    .describe("Imagens por dia (horário de Brasília) da regra de imagem. Default 50, máximo 300."),
   postUrl: z
     .string()
     .optional()
@@ -90,7 +97,7 @@ export const instagramSchema = z.object({
   canal: z
     .enum(["threads", "threads-pro"])
     .optional()
-    .describe("estufa_threads: o canal do Distribution cuja conta é dona do post e responde (o @ do link tem que ser o dela). Default threads ao criar; pra pausar ou ajustar, não precisa repetir."),
+    .describe("estufa_threads: o canal do Distribution cuja conta é dona do post e responde (o @ do link tem que ser o dela). Sem ele, vale o canal da conta do link."),
   dia: z.string().optional().describe("Dia da estufa (AAAA-MM-DD, Brasília) pra action=estufa. Default hoje."),
   igUserId: z.string().optional().describe("IGSID da contraparte (vem do inbox). Pra thread e send."),
   text: z.string().optional().describe("Texto da resposta manual (send)."),
@@ -129,6 +136,7 @@ export async function instagram(args: InstagramArgs): Promise<any> {
         ...(args.acao !== undefined ? { acao: args.acao } : {}),
         ...(args.qualquerComentario !== undefined ? { qualquerComentario: args.qualquerComentario } : {}),
         ...(args.tetoDia !== undefined ? { tetoDia: args.tetoDia } : {}),
+        ...(args.receita !== undefined ? { receita: args.receita } : {}),
       });
     }
 
@@ -169,6 +177,7 @@ export async function instagram(args: InstagramArgs): Promise<any> {
         sessionToken,
         postUrl: need(args.postUrl, "postUrl"),
         ...(args.canal ? { canal: args.canal } : {}),
+        ...(args.receita !== undefined ? { receita: args.receita } : {}),
         ...(args.tetoDia !== undefined ? { tetoDia: args.tetoDia } : {}),
         ...(args.active !== undefined ? { active: args.active } : {}),
       });

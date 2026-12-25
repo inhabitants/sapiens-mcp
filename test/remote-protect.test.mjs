@@ -125,6 +125,41 @@ test("gate: token inválido não leva catálogo nem dispatch", async () => {
   assert.match(c.result.content[0].text, /sessão remota recusada/);
 });
 
+test("telemetria: a barrada por saldo registra o motivo, e frase no lugar da action não sai", async () => {
+  const antes = telemetry.length;
+  await readRpcResponse(
+    await handler(call(50, "sapiens_gallery", { action: "acha a foto da Maria" }, { token: "tok-user-zero-12" })),
+    50,
+  );
+  const novas = telemetry.slice(antes).map((t) => t.body);
+  assert.equal(novas.length, 1, "o registro chega antes da resposta");
+  assert.match(novas[0], /"motivo":\s*"sem_saldo"/);
+  assert.match(novas[0], /"action":\s*"invalida"/);
+  assert.ok(!novas[0].includes("Maria"));
+});
+
+test("telemetria: o registro de uma conta não segura a chamada de outra", async () => {
+  const lento = fake.listeners("request")[0];
+  fake.removeAllListeners("request");
+  let presas = 0;
+  fake.on("request", (req, res) => {
+    const segura = req.url.includes("/api/mutation") && presas < 20;
+    if (segura) presas++;
+    setTimeout(() => lento(req, res), segura ? 100 : 0);
+  });
+  try {
+    const lote = Array.from({ length: 20 }, (_, i) =>
+      handler(call(60 + i, "sapiens_gallery", { action: "list" }, { token: "tok-user-zero-12" })),
+    );
+    const t0 = Date.now();
+    await Promise.all(lote);
+    assert.ok(Date.now() - t0 < 1500, "em fila seriam pelo menos 2 s");
+  } finally {
+    fake.removeAllListeners("request");
+    fake.on("request", lento);
+  }
+});
+
 test("gate: zero nos dois bloqueia tool, mas sapiens_meta fica pra diagnóstico", async () => {
   const blocked = await readRpcResponse(
     await handler(call(5, "sapiens_gallery", { action: "list" }, { token: "tok-user-zero-12" })),
@@ -243,6 +278,40 @@ test("biblioteca: no remoto responde a lista mesmo com saldo zero", async () => 
     assert.equal(out.projetos[0].nome, "Figurinhas");
     assert.equal(out.projetos[0].licenca, "CC BY 4.0");
     assert.equal(out.projetos[0].instalar.texto, "Usa github.com/inhabitants/stickers.");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+// Quem usa o remoto não tem versão pra atualizar: ela sobe com o site. O start
+// comparava com o npm e avisava todo mundo de que o cliente estava velho.
+test("versão: no remoto o start não manda atualizar, nem com npm mais novo", async () => {
+  const original = globalThis.fetch;
+  const npm = [];
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://registry.npmjs.org/")) return original(url, init);
+    npm.push(String(url));
+    return Response.json({ version: "999.0.0" });
+  };
+  try {
+    const chama = async (id, action) => {
+      const res = await readRpcResponse(
+        await handler(call(id, "sapiens_meta", { action }, { token: "tok-user-rico-12" })),
+        id,
+      );
+      assert.notEqual(res.result?.isError, true, res.result?.content?.[0]?.text);
+      return res.result.structuredContent;
+    };
+    const start = await chama(50, "start");
+    assert.equal(start.connected, true);
+    assert.equal(start.clientOutdated, undefined);
+
+    const version = await chama(51, "version");
+    assert.match(version.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(version.canal, "remoto");
+    assert.notEqual(version.upToDate, false);
+    assert.doesNotMatch(version.note, /ATRASADO|npx/);
+    assert.deepEqual(npm, [], "o remoto nem pergunta ao npm");
   } finally {
     globalThis.fetch = original;
   }

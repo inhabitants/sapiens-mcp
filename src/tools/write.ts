@@ -49,7 +49,7 @@ export const writeSchema = z.object({
     .string()
     .optional()
     .describe(
-      "Briefing livre (1 parágrafo, até ~600 palavras). Caminho padrão de 'generate'. A IA expande na voz Sapiens. Custa 400 Sinapses. Pra texto que VOCÊ já escreveu, use action=create (de graça).",
+      "Briefing livre (1 parágrafo, até ~600 palavras). Caminho padrão de 'generate'. A IA expande na voz Sapiens e, quando o tema pede fato de fora, pesquisa na web e cita a fonte com link. Custa 400 Sinapses. Pra texto que VOCÊ já escreveu, use action=create (de graça).",
     ),
   sourceKind: z
     .enum(["brief", "published_article", "user_article"])

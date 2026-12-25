@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { COMO_GERAR_CODIGO } from "./portaDeLogin.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -208,6 +209,21 @@ export function isRemoteContext(): boolean {
   return requestTokenContext.getStore() !== undefined;
 }
 
+/**
+ * Falta conta neste MCP. Classe própria porque quem está na máquina da pessoa
+ * responde abrindo o login (loginNavegador.ts, comLogin), e isso não pode
+ * depender do texto da frase.
+ */
+export class SemContaError extends Error {
+  override name = "SemContaError";
+  constructor(antes = "Conta Sapiens não conectada.") {
+    super(
+      `${antes} Rode sapiens_meta action=login: a página de login abre no navegador, a pessoa autoriza e ` +
+        `pronto, sem código. Máquina sem navegador: ${COMO_GERAR_CODIGO}.`,
+    );
+  }
+}
+
 export function getSessionToken(): string {
   // Prioridade -1: token da REQUEST (transporte remoto, ver acima). Vence tudo:
   // identidade no remoto é sempre do bearer, nunca do estado do host.
@@ -251,10 +267,7 @@ export function getSessionToken(): string {
   if (fromEnv && fromEnv !== "PASTE_HERE_AFTER_RUNNING_auth.mjs") {
     return fromEnv;
   }
-  throw new Error(
-    "Conta Sapiens não conectada. 1) Abra https://sapiensinteticos.com/conectar-claude " +
-      "logado e gere o código. 2) Rode a tool de login: sapiens_meta action=login code=XXXX-XXXX.",
-  );
+  throw new SemContaError();
 }
 
 /**
@@ -353,9 +366,15 @@ export async function convexQuery<T = any>(
 export async function convexMutation<T = any>(
   fnPath: string,
   args: Record<string, any>,
+  // O cliente é um por processo e enfileira mutation em série. `semFila` tira a
+  // telemetria dessa fila: sem ela, o lote de uma conta segura a chamada de outra.
+  opts: { semFila?: boolean } = {},
 ): Promise<T> {
   const client = getConvex();
-  return (await withTimeout(client.mutation(fnPath as any, args), `mutation ${fnPath}`)) as T;
+  const pedido = opts.semFila
+    ? client.mutation(fnPath as any, args, { skipQueue: true })
+    : client.mutation(fnPath as any, args);
+  return (await withTimeout(pedido, `mutation ${fnPath}`)) as T;
 }
 
 // ============================================

@@ -1,8 +1,11 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
+import { createRequire } from "node:module";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// createRequire e não readFileSync: o MCP remoto roda dentro do build do Next, e
+// a função da Vercel não leva o package.json deste pacote. A leitura de disco
+// falhava lá, o servidor se dizia "unknown" e o start mandava todo mundo do
+// conector remoto atualizar (25/12/2026). O require o empacotador resolve no
+// build e grava o número no código; fora dele, é o arquivo de sempre.
+const require = createRequire(import.meta.url);
 
 // A extensão do Claude Desktop (.mcpb) é um arquivo só, gerado pelo esbuild, e
 // não carrega package.json: o scripts/mcpb.mjs grava a versão aqui na hora do
@@ -25,8 +28,7 @@ declare const __SAPIENS_MCP_VERSION__: string | undefined;
 export function getMcpVersion(): string {
   if (typeof __SAPIENS_MCP_VERSION__ === "string") return __SAPIENS_MCP_VERSION__;
   try {
-    const pkgPath = path.resolve(__dirname, "..", "package.json");
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+    const pkg = require("../package.json");
     return typeof pkg?.version === "string" ? pkg.version : "unknown";
   } catch {
     return "unknown";
@@ -34,3 +36,16 @@ export function getMcpVersion(): string {
 }
 
 export const MCP_VERSION = getMcpVersion();
+
+/**
+ * A versão rodando está atrás da última? null quando uma das duas não dá pra
+ * ler. Compara os três números, e não texto: versão ilegível não é versão
+ * velha, e quem roda uma mais nova que a do npm (o checkout entre o bump e o
+ * publish) não está atrasado.
+ */
+export function versaoAtrasada(rodando: string, ultima: string): boolean | null {
+  const [a, b] = [rodando, ultima].map((v) => /^(\d+)\.(\d+)\.(\d+)/.exec(v)?.slice(1).map(Number));
+  if (!a || !b) return null;
+  const i = a.findIndex((n, casa) => n !== b[casa]);
+  return i >= 0 && a[i]! < b[i]!;
+}

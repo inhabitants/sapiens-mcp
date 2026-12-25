@@ -45,10 +45,13 @@ export const voiceJpSchema = z.object({
     .string()
     .optional()
     .describe("id do catálogo (action=models). Default: irodori-4-1-anime."),
+  // Sem `.int()`: no zod 4 ele recusa acima de 2^53, e o worker sorteia seed de
+  // 63 bits. A usedSeed devolvida não voltaria.
   seed: z
     .number()
-    .int()
+    .refine(Number.isInteger, "Expected integer, received float")
     .nonnegative()
+    .meta({ type: "integer" })
     .optional()
     .describe(
       "Trava a identidade da voz. Sem seed o worker sorteia e devolve a usada em usedSeed: é assim que se repete a MESMA voz num próximo take.",

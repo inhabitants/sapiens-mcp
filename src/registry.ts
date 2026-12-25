@@ -1,5 +1,4 @@
 import { ZodError } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
 
 import { pipeline, pipelineSchema } from "./tools/pipeline.js";
 import { carrossel, carrosselSchema } from "./tools/carrossel.js";
@@ -56,6 +55,8 @@ import {
 import { skillMenuLine } from "./skills.js";
 import { buildSapiensInstructions } from "./instructions.js";
 import { separarImagens } from "./imagensNoChat.js";
+import { classificarErro, falha } from "./motivoDaFalha.js";
+import { fraseDoErro, inputSchemaDe } from "./schema.js";
 
 /**
  * REGISTRY compartilhado do sapiens-mcp: o catálogo de tools (descriptions +
@@ -92,7 +93,7 @@ export const TOOLS = {
   },
   sapiens_meta: {
     description:
-      "Utilitários transversais: start (porta de entrada do primeiro contato: sem login ensina a conectar; com login mostra saldo/tier + primeiros poderes com exemplo pronto + 'comece por aqui'), login (conecta a conta com o código de sapiensinteticos.com/conectar-claude, salva a sessão localmente; ela vale 90 dias e renova sozinha a cada uso), logout (desconecta de verdade: revoga a chave no servidor e apaga o token local), whoami (tier user/admin + saldo + email), credits (saldo agregado), subscription (plan + status + saldo por bucket subscription/grants/free + warnings low/critical), formats (schemas por formato), health (inclui a versão do MCP), version (qual versão do sapiens-mcp está REALMENTE rodando + se é a última do npm; não exige login; use pra saber se o client pegou a versão nova ou ficou preso em cache do npx), app_url (URLs canônicas), precos (a tabela de preço do membro em duas carteiras separadas, com regras próprias: app = cada motor do App em Sinapses, com o detalhe por resolução e por segundo de vídeo e o link do card em /motores; api = a API da conta, com saldo próprio em dólar: preço por imagem, a partir de no vídeo (o exato pela cotação grátis) e texto por milhão de tokens com midia=texto. Sinapse não se converte em dólar. Pra comparar com fal.ai, WaveSpeed ou outro serviço que cobra em dólar, use a parte api. midia recorta, busca filtra pelo nome), api (a conta da API da pessoa, SÓ LEITURA: saldo em dólar, livre, o que está preso em chamada aberta, crédito de teste e quando vence, gasto do dia, as chaves com nome, o fim e o teto do dia, nunca a chave nem o hash, a recarga automática no cartão ou em stablecoin e o rendimento; assinar, mover dinheiro, mudar o limite da carteira, ligar recarga e criar chave ficam no site, com a carteira dela e o segundo fator), biblioteca (o mapa do que a casa tem ABERTO, sem login e sem custo: os projetos open source, skill, kit, plugin e jogo, cada um com o que é, a licença, o repo, a página e a frase de instalar pra colar no agente, mais os modelos da casa no Civitai; idioma=en devolve em inglês; serve também quem ainda não tem conta). Use credits/subscription antes de gerar imagem pra avisar se vai estourar; pra pagar em dólar, action=api diz o livre.",
+      "Utilitários transversais: start (porta de entrada do primeiro contato: sem login ensina a conectar; com login mostra saldo/tier + primeiros poderes com exemplo pronto + 'comece por aqui'), login (conecta a conta: abre a página de login no navegador da pessoa, ela autoriza e a sessão fica salva localmente; vale 90 dias e renova sozinha a cada uso. Chame SEM code; se voltar aguardando=true, a página está aberta: avise e chame de novo quando ela autorizar. code é só pra máquina sem navegador), logout (desconecta de verdade: revoga a chave no servidor e apaga o token local), whoami (tier user/admin + saldo + email), credits (saldo agregado), subscription (plan + status + saldo por bucket subscription/grants/free + warnings low/critical), formats (schemas por formato), health (inclui a versão do MCP), version (qual versão do sapiens-mcp está REALMENTE rodando + se é a última do npm; não exige login; use pra saber se o client pegou a versão nova ou ficou preso em cache do npx), app_url (URLs canônicas), precos (a tabela de preço do membro em duas carteiras separadas, com regras próprias: app = cada motor do App em Sinapses, com o detalhe por resolução e por segundo de vídeo e o link do card em /motores; api = a API da conta, com saldo próprio em dólar: preço por imagem, a partir de no vídeo (o exato pela cotação grátis) e texto por milhão de tokens com midia=texto. Sinapse não se converte em dólar. Pra comparar com fal.ai, WaveSpeed ou outro serviço que cobra em dólar, use a parte api. midia recorta, busca filtra pelo nome), api (a conta da API da pessoa, SÓ LEITURA: saldo em dólar, livre, o que está preso em chamada aberta, crédito de teste e quando vence, gasto do dia, as chaves com nome, o fim e o teto do dia, nunca a chave nem o hash, a recarga automática no cartão ou em stablecoin e o rendimento; assinar, mover dinheiro, mudar o limite da carteira, ligar recarga e criar chave ficam no site, com a carteira dela e o segundo fator), biblioteca (o mapa do que a casa tem ABERTO, sem login e sem custo: os projetos open source, skill, kit, plugin e jogo, cada um com o que é, a licença, o repo, a página e a frase de instalar pra colar no agente, mais os modelos da casa no Civitai; idioma=en devolve em inglês; serve também quem ainda não tem conta). Use credits/subscription antes de gerar imagem pra avisar se vai estourar; pra pagar em dólar, action=api diz o livre.",
     schema: metaSchema,
     handler: meta,
   },
@@ -236,7 +237,7 @@ export const TOOLS = {
   },
   sapiens_instagram: {
     description:
-      "Auto-DM do Instagram da casa (o 'ManyChat próprio'): ADMIN-ONLY (dono). Quem manda DM ou comenta keyword num post do @sapiensinteticos recebe resposta automática; aqui você OPERA esse motor. Sub-actions: 'rules' (lista regras: keyword+sinônimos, matchMode, trigger, resposta, variações, eco público, escopo por post, disparos), 'rule_upsert' (cria/edita regra; ruleId presente = edita; keyword (+keywords sinônimos) + reply obrigatórios fora do fallback; matchMode contains|exact|starts; trigger dm|comment|story|all; replyVariants/echoVariants rodam em round-robin pra não repetir; mediaId escopa a regra num post, pegue ids reais com action=posts; isFallback responde DM sem keyword 1x/24h por pessoa; invite é a SEGUNDA mensagem, o convite: a Meta só permite follow-up depois que a pessoa responde, então ele fica armado e sai na primeira resposta dela à reply, uma vez por entrega; pra funcionar a reply tem que terminar numa pergunta), 'rule_delete' (apaga por ruleId), 'posts' (posts recentes da conta: id+caption+thumb, pra usar o id em mediaId), 'inbox' (conversas recentes; cada uma com canReply = janela de 24h da Meta aberta ou não), 'thread' (mensagens de uma conversa por igUserId), 'send' (responde na mão pela janela de 24h; fora dela a Meta recusa), 'estufa' (o dia da ESTUFA, a regra com acao=flor em que o comentário vira imagem da Sintflora no direct: flores por estado, teto e uso de cada regra, e as últimas com o motivo de cada recusa; dia=AAAA-MM-DD), 'estufa_threads' (a mesma estufa num post do THREADS: postUrl do post, canal, tetoDia, active=false pausa; quem responde o post com uma frase recebe a imagem na PRÓPRIA resposta pública, sem direct; a leitura é de 2 em 2 min e a recusa é calada). Pra armar a estufa num post: rule_upsert com mediaId, acao=flor, qualquerComentario=true, trigger=comment, tetoDia (default 50); keyword dispensada. Eco público opcional no comentário ('te respondi no direct!'). Limites da API: não dá pra iniciar conversa, só reagir; janela de 24h pra responder DM.",
+      "Auto-DM do Instagram da casa (o 'ManyChat próprio'): ADMIN-ONLY (dono). Quem manda DM ou comenta keyword num post do @sapiensinteticos recebe resposta automática; aqui você OPERA esse motor. Sub-actions: 'rules' (lista regras: keyword+sinônimos, matchMode, trigger, resposta, variações, eco público, escopo por post, disparos), 'rule_upsert' (cria/edita regra; ruleId presente = edita; keyword (+keywords sinônimos) + reply obrigatórios fora do fallback; matchMode contains|exact|starts; trigger dm|comment|story|all; replyVariants/echoVariants rodam em round-robin pra não repetir; mediaId escopa a regra num post, pegue ids reais com action=posts; isFallback responde DM sem keyword 1x/24h por pessoa; invite é a SEGUNDA mensagem, o convite: a Meta só permite follow-up depois que a pessoa responde, então ele fica armado e sai na primeira resposta dela à reply, uma vez por entrega; pra funcionar a reply tem que terminar numa pergunta), 'rule_delete' (apaga por ruleId), 'posts' (posts recentes da conta: id+caption+thumb, pra usar o id em mediaId), 'inbox' (conversas recentes; cada uma com canReply = janela de 24h da Meta aberta ou não), 'thread' (mensagens de uma conversa por igUserId), 'send' (responde na mão pela janela de 24h; fora dela a Meta recusa), 'estufa' (o dia da ESTUFA, a regra com acao=imagem em que a frase do comentário vira imagem no direct, no estilo da receita: peças por estado, teto e uso de cada regra, e as últimas com o motivo de cada recusa; dia=AAAA-MM-DD), 'estufa_threads' (a mesma estufa num post do THREADS: postUrl do post, receita, canal, tetoDia, active=false pausa; quem responde o post com uma frase recebe a imagem na PRÓPRIA resposta pública, sem direct; a leitura é de 2 em 2 min e a recusa é calada). Pra armar a estufa num post: rule_upsert com mediaId, acao=imagem, receita (sintflora, o padrão, ou tinta), qualquerComentario=true, trigger=comment, tetoDia (default 50); keyword dispensada. Eco público opcional no comentário ('te respondi no direct!'). Limites da API: não dá pra iniciar conversa, só reagir; janela de 24h pra responder DM.",
     schema: instagramSchema,
     handler: instagram,
   },
@@ -451,7 +452,7 @@ export function buildToolList(tier: SapiensTier, transport: "stdio" | "remote" =
     .map(([name, t]) => ({
       name,
       description: t.description,
-      inputSchema: zodToJsonSchema(t.schema as any) as any,
+      inputSchema: inputSchemaDe(t.schema),
       annotations: {
         title: TOOL_TITLES[name] ?? name,
         readOnlyHint: READ_ONLY_TOOLS.has(name),
@@ -498,18 +499,12 @@ export async function callTool(
     // Beco sem saída vira mapa: o agente que erra o nome erra de novo se a
     // resposta só diz "não existe". Listar o catálogo custa ~400 chars e só
     // aparece no erro, nunca no handshake.
-    return {
-      content: [
-        {
-          type: "text",
-          text:
-            `Tool desconhecida: ${name}. As tools da casa são: ` +
-            `${Object.keys(TOOLS).sort().join(", ")}. ` +
-            `Chame a certa em vez de tentar outro nome.`,
-        },
-      ],
-      isError: true,
-    };
+    return falha(
+      `Tool desconhecida: ${name}. As tools da casa são: ` +
+        `${Object.keys(TOOLS).sort().join(", ")}. ` +
+        `Chame a certa em vez de tentar outro nome.`,
+      "tool_desconhecida",
+    );
   }
   // Renova a chave por USO (janela deslizante de 90 dias do servidor): uma
   // chamada barata por hora por token, que também alimenta o "último uso" da
@@ -525,7 +520,7 @@ export async function callTool(
   }
 
   try {
-    const args = tool.schema.parse(rawArgs ?? {});
+    const args = tool.schema.parse(rawArgs ?? {}, { error: fraseDoErro });
     // A imagem que a tool manda pro chat sai do JSON e vira bloco `image` (imagensNoChat.ts).
     const { resto: result, imagens } = separarImagens(await tool.handler(args as any));
     // structuredContent espelha o retorno pra consumidor programático (spec
@@ -543,15 +538,10 @@ export async function callTool(
       structuredContent,
     };
   } catch (e: any) {
-    return {
-      content: [
-        {
-          type: "text",
-          text: `Erro: ${describeConvexError(e)}${actionHint(e, tool.schema)}${retryHint(e)}`,
-        },
-      ],
-      isError: true,
-    };
+    return falha(
+      `Erro: ${describeConvexError(e)}${actionHint(e, tool.schema)}${retryHint(e)}`,
+      classificarErro(e),
+    );
   }
 }
 

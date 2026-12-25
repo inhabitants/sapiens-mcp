@@ -1,8 +1,8 @@
 {
   "name": "sapiens-mcp",
-  "version": "1.132.0",
+  "version": "1.133.0",
   "mcpName": "com.sapiensinteticos/sapiens",
-  "description": "MCP server pra operar o Sapiens Sintéticos (sapiensinteticos.com) pelo Claude Code: gerar imagem, escrever artigo, voz, música e mais, na sua conta. Login pelo código de sapiensinteticos.com/conectar-claude. mcprush.com-bd2545268b8471cdb213c674",
+  "description": "MCP server pra operar o Sapiens Sintéticos (sapiensinteticos.com) pelo Claude Code: gerar imagem, escrever artigo, voz, música e mais, na sua conta. Login pelo navegador. mcprush.com-bd2545268b8471cdb213c674",
   "type": "module",
   "bin": {
     "sapiens-mcp": "./dist/index.js"
@@ -38,7 +38,7 @@
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "pretest": "npm run build",
-    "test": "node --test --test-force-exit test/unit.test.mjs test/server.test.mjs test/remote.test.mjs test/remote-protect.test.mjs test/pontes.test.mjs test/carrossel-connector.test.mjs",
+    "test": "node --test --test-force-exit test/unit.test.mjs test/server.test.mjs test/remote.test.mjs test/remote-protect.test.mjs test/pontes.test.mjs test/carrossel-connector.test.mjs test/login-navegador.test.mjs",
     "prepublishOnly": "npm run build"
   },
   "repository": {
@@ -49,11 +49,9 @@
     "url": "https://github.com/inhabitants/sapiens-mcp/issues"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "convex": "^1.41.0",
-    "mcp-handler": "^1.1.0",
-    "zod": "^3.23.8",
-    "zod-to-json-schema": "^3.23.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@anthropic-ai/mcpb": "^2.1.2",

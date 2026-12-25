@@ -34,7 +34,7 @@ export const resumeSchema = z.object({
       "'schema' devolve o contrato de dados + os modelos disponíveis (leia antes do primeiro render). 'render' recebe os dados e devolve o HTML pronto.",
     ),
   data: z
-    .union([z.record(z.unknown()), z.string()])
+    .union([z.record(z.string(), z.unknown()), z.string()])
     .optional()
     .describe(
       "Os dados do currículo no shape do contrato (objeto, ou string JSON). Obrigatório no render. Mínimo: name + title.",

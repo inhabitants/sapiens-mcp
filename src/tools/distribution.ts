@@ -244,7 +244,7 @@ export const distributionSchema = z.object({
     .string()
     .optional()
     .describe(
-      "queue/edit: a legenda pronta pra colar, na voz de quem assina a peça. Sem em-dash. OBRA (categoria arte, e personagem nas contas da casa e do dono) leva UM título curto que dá curiosidade, e fim: não narra a cena, não aponta o melhor momento, não diz motor, prompt, duração nem que é IA. A imagem já conta. No instagram, instagram-pro, threads e threads-pro o queue RECUSA obra com legenda acima de 90 caracteres, com mais de uma linha ou que avisa que foi gerada. Peça garimpada da fila que já tem título curto mantém o título. Em edit, troca a legenda inteira da peça da fila.",
+      "queue/edit: a legenda pronta pra colar, na voz de quem assina a peça. Sem em-dash. OBRA (categoria arte, e personagem nas contas da casa e do dono) leva UM título curto que dá curiosidade, e fim: não narra a cena, não aponta o melhor momento, não diz motor, prompt, duração nem que é IA. A imagem já conta. Peça de data (Natal, ano novo) leva a saudação e as marcações, nada mais. No instagram, instagram-pro, threads, threads-pro, x, x-buffer, tiktok e tiktok-buffer o queue RECUSA obra com legenda acima de 90 caracteres, com mais de uma linha ou que avisa que foi gerada (link, hashtag e @ não contam). Peça garimpada da fila que já tem título curto mantém o título. Em edit, troca a legenda inteira da peça da fila.",
     ),
   legendaAprovada: z
     .boolean()

@@ -373,7 +373,7 @@ export const videoSchema = z.object({
         "film-list: filtra por status. O fecho do render é film-status com filmStatus='pronto' + videoUrl + durationSec.",
     ),
   spec: z
-    .record(z.any())
+    .record(z.string(), z.any())
     .optional()
     .describe(
       "film-upsert: o spec inteiro como objeto JSON (validação fica no servidor, fonte única). " +

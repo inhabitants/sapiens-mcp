@@ -9,7 +9,8 @@ import {
   describeConvexError,
   isRemoteContext,
 } from "../convexClient.js";
-import { getMcpVersion } from "../version.js";
+import { COMO_GERAR_CODIGO, portaDoNavegador } from "../portaDeLogin.js";
+import { getMcpVersion, versaoAtrasada } from "../version.js";
 import { setTierFromIsAdmin } from "../tier.js";
 import { CANAL, comoAtualizar, ondeFicaAChave, type Canal } from "../canal.js";
 import { valorDeChave } from "./pontes.js";
@@ -37,6 +38,9 @@ const readMcpVersion = getMcpVersion;
  * invisível pra quem usa: o agente chama uma rota velha, toma erro do servidor
  * e conclui qualquer coisa. Um cliente do Repertório passou por isso em
  * jul/2026: MCP preso em versão de junho, "adicionei o filme!" sem item nenhum.
+ *
+ * No remoto não compara: quem atualiza é o deploy do site, a pessoa não tem o
+ * que fazer, e o site anda antes ou depois do npm.
  */
 async function fetchVersionStatus(): Promise<{
   version: string;
@@ -44,6 +48,7 @@ async function fetchVersionStatus(): Promise<{
   upToDate: boolean | null;
 }> {
   const version = readMcpVersion();
+  if (isRemoteContext()) return { version, latest: null, upToDate: null };
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 2500);
@@ -54,7 +59,8 @@ async function fetchVersionStatus(): Promise<{
     if (resp.ok) {
       const data: any = await resp.json();
       if (typeof data?.version === "string") {
-        return { version, latest: data.version, upToDate: data.version === version };
+        const atrasada = versaoAtrasada(version, data.version);
+        return { version, latest: data.version, upToDate: atrasada === null ? null : !atrasada };
       }
     }
   } catch {
@@ -84,7 +90,7 @@ export const metaSchema = z.object({
     .string()
     .optional()
     .describe(
-      "Código XXXX-XXXX gerado (logado) em sapiensinteticos.com/conectar-claude. Só pra action=login.",
+      "Opcional, só pra action=login em máquina sem navegador: o código XXXX-XXXX gerado (logado) em sapiensinteticos.com/conectar-claude. Sem ele, o login abre no navegador.",
     ),
   midia: z
     .enum(["imagem", "video", "musica", "voz", "texto", "decidir"])
@@ -406,10 +412,15 @@ export async function meta(args: MetaArgs): Promise<any> {
         ...outdated,
         message:
           "Bem-vindo ao Sapiens Sintéticos. Sua conta ainda não tá conectada aqui no cliente.",
-        howToConnect: [
-          "1. Entra logado em sapiensinteticos.com/conectar-claude e gera um código XXXX-XXXX (expira em 5 min, uso único).",
-          "2. Me passa esse código que eu conecto a sua conta (rodo sapiens_meta action=login).",
-        ],
+        howToConnect: portaDoNavegador()
+          ? [
+              "1. Me diz 'conecta' que eu abro a página de login do Sapiens no seu navegador (rodo sapiens_meta action=login).",
+              "2. Entra na conta e clica em Autorizar. Pronto, sem código.",
+            ]
+          : [
+              "1. Entra logado em sapiensinteticos.com/conectar-claude e gera um código XXXX-XXXX (expira em 5 min, uso único).",
+              "2. Me passa esse código que eu conecto a sua conta (rodo sapiens_meta action=login).",
+            ],
         note: "Sem API key e sem cartão: você opera com as Sinapses que já tem na conta. Conectado, me peça 'o que você faz?' que eu te mostro os primeiros poderes.",
         semConta:
           "Sem conta já dá pra levar o que a casa tem aberto (projetos open source e modelos no Civitai): sapiens_meta action=biblioteca.",
@@ -535,41 +546,60 @@ export async function meta(args: MetaArgs): Promise<any> {
   // client pegou a versão nova ou ficou preso em cache do npx.
   if (args.action === "version") {
     const { version, latest, upToDate } = await fetchVersionStatus();
+    const remoto = isRemoteContext();
     return {
       name: "sapiens-mcp",
       version,
       latest,
       upToDate,
-      canal: CANAL,
+      canal: remoto ? "remoto" : CANAL,
       runtime: `node ${process.version}`,
-      note:
-        latest && upToDate === false
+      note: remoto
+        ? `Conector remoto, na versão que está no site (${version}). Ele se atualiza com o site: não há nada pra atualizar deste lado.`
+        : latest && upToDate === false
           ? `Rodando ${version} ${ORIGEM[CANAL]}, e a última é ${latest}: o client está ATRASADO. Pra atualizar: ${comoAtualizar(latest)}`
           : latest && upToDate
             ? `Na última versão (${version}).`
-            : `Versão do binário rodando agora: ${version}. Não consegui consultar o npm pra comparar (offline/timeout).`,
+            : latest
+              ? `Não consegui ler a versão deste binário pra comparar com a última do npm (${latest}).`
+              : `Versão do binário rodando agora: ${version}. Não consegui consultar o npm pra comparar (offline/timeout).`,
     };
   }
 
-  // Login: troca o código de uso único (gerado no site, logado) por um
-  // sessionToken de 90 dias (renovado a cada uso) e salva localmente. NÃO exige
+  // Login: abre a página de autorização no navegador (loginNavegador.ts) ou, com
+  // `code`, troca o código de uso único gerado no site. Dos dois sai o mesmo
+  // sessionToken de 90 dias (renovado a cada uso), salvo localmente. NÃO exige
   // token prévio.
   if (args.action === "login") {
     const code = (args.code || "").trim();
-    if (!code) {
-      throw new Error(
-        "Passe o código: action=login com code=XXXX-XXXX. Gere em sapiensinteticos.com/conectar-claude (logado).",
-      );
+    let token: string;
+    let savedTo: string;
+    if (code) {
+      const resgatado: any = await convexMutation("desktopAuth:redeemDesktopCode", {
+        code,
+      });
+      if (typeof resgatado !== "string" || resgatado.length < 8) {
+        throw new Error(
+          "Não consegui validar o código. Ele expira em 5 min e é de uso único. Gere um novo em sapiensinteticos.com/conectar-claude.",
+        );
+      }
+      token = resgatado;
+      savedTo = saveSessionToken(token).path;
+    } else {
+      const porta = portaDoNavegador();
+      if (!porta) {
+        throw new Error(
+          `Esta máquina não tem navegador que volte pra cá, então o login é pelo código: ${COMO_GERAR_CODIGO}.`,
+        );
+      }
+      const login = await porta.entrar();
+      if (!login.ok) {
+        if (login.motivo !== "aguardando") throw new Error(login.mensagem);
+        return { ok: false, aguardando: true, link: login.link, message: login.mensagem };
+      }
+      token = login.token;
+      savedTo = login.path;
     }
-    const token: any = await convexMutation("desktopAuth:redeemDesktopCode", {
-      code,
-    });
-    if (typeof token !== "string" || token.length < 8) {
-      throw new Error(
-        "Não consegui validar o código. Ele expira em 5 min e é de uso único. Gere um novo em sapiensinteticos.com/conectar-claude.",
-      );
-    }
-    const saved = saveSessionToken(token);
     let who: any = null;
     try {
       who = await convexQuery("mcpExtras:mcpGetMySubscription", {
@@ -598,7 +628,7 @@ export async function meta(args: MetaArgs): Promise<any> {
       email: who?.user?.email ?? null,
       tier: who?.user?.isAdmin ? "admin" : "user",
       balance: who?.balance?.total ?? null,
-      savedTo: saved.path,
+      savedTo,
       ...(shadowingEnv
         ? {
             note:

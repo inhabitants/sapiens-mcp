@@ -7,6 +7,7 @@ import {
   describeConvexError,
   getSessionToken,
   isRemoteContext,
+  SemContaError,
 } from "../convexClient.js";
 import { findMinorMarkers } from "../pisoDeIdade.js";
 import { CANAL, ondeFicaAChave } from "../canal.js";
@@ -131,7 +132,7 @@ export const pontesSchema = z.object({
       "action=gerar, só provedor='openrouter': 'imagem' (padrão, POST /api/v1/images) ou 'video' (POST /api/v1/videos, fila). Os outros balcões sabem pelo slug e ignoram este campo.",
     ),
   input: z
-    .union([z.record(z.any()), z.string()])
+    .union([z.record(z.string(), z.any()), z.string()])
     .optional()
     .describe(
       "action=gerar: o corpo que a doc do provedor descreve pra esse modelo, com o prompt DENTRO (ex: {\"prompt\": \"...\", \"image_urls\": [\"...\"]}). A ficha do personagem entra aqui: passportPrompt no começo do prompt e mainImageUrl/imageUrls no campo de referência que o modelo aceita. A chave NUNCA vai aqui.",
@@ -1096,8 +1097,8 @@ async function gerar(args: PontesArgs) {
     try {
       getSessionToken();
     } catch {
-      throw new Error(
-        "Pra peça voltar pro acervo, a conta Sapiens precisa estar conectada neste MCP (sapiens_meta action=login). Sem conta, mande ingerir=false: a peça fica só no provedor.",
+      throw new SemContaError(
+        "Pra peça voltar pro acervo, a conta Sapiens precisa estar conectada neste MCP; sem conta, mande ingerir=false e a peça fica só no provedor.",
       );
     }
   }

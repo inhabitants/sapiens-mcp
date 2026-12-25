@@ -108,7 +108,7 @@ Imagem tem leitura própria porque a galeria (\`sapiens_gallery action=list\`) s
 
 **3. Saldo.** Antes de gerar algo caro (imagem, música, vídeo), cheque com \`sapiens_meta action=credits\` ou \`action=subscription\`. Saldo baixo, avise ANTES de gastar. Vídeo é o mais caro da casa: confirme com a pessoa antes de disparar.
 
-**4. Sessão.** "sessionToken expirado" significa refazer login: \`sapiens_meta action=login\` com o código de sapiensinteticos.com/conectar-claude.
+**4. Sessão.** "sessionToken expirado" significa refazer login: \`sapiens_meta action=login\` abre a página no navegador da pessoa, ela autoriza e a conta volta. Código (sapiensinteticos.com/conectar-claude) só em máquina sem navegador.
 
 ## Utilitários que evitam chute
 
@@ -1402,7 +1402,7 @@ Pedido que voltou timeout, ou conexão que caiu no meio, pode ter gerado E cobra
 - Texto sem stream tem cerca de 270 s pra sair inteiro, contados da chegada do pedido. Passou disso, volta 504 \`upstream_timeout\` sem cobrar, e repetir igual tende a estourar de novo. Resposta longa (modelo de raciocínio, \`max_tokens\` alto) vai com \`stream: true\`: o texto chega enquanto sai. No stream, a conexão fecha em cerca de 285 s, com \`finish_reason: "length"\` se o motor ainda escrevia.
 - 400 \`stream_required\` no texto: a CONTA estourou o prazo sem stream 3 vezes na última hora (e depois do primeiro estouro o teto de abertos sem stream encolhe). Nada foi cobrado; repita com \`stream: true\`, que este balde não trava.
 - 429 \`too_many_open_requests\` no texto: a conta já tem 10 pedidos de texto sem stream em aberto. Nada foi cobrado; espere o \`Retry-After\` (5 s) e repita, o que o SDK da OpenAI já faz sozinho. Com \`stream: true\` esse teto não vale.
-- 429 \`too_many_timeouts\` no texto com stream: a CONTA levou 3 vezes na última hora o stream que fechou por prazo sem o motor entregar nada (o 504 \`upstream_timeout\`, ou o stream que acabou vazio em cerca de 285 s). Nada foi cobrado; espere o \`Retry-After\` (a janela vira em até 1 hora) e repita. A resposta traz \`x-should-retry: false\`, então o SDK da OpenAI não repete sozinho. O texto sem stream não trava por isso. Depois do primeiro desses na hora, o teto de pedidos com stream em aberto da conta encolhe (429 \`too_many_open_requests\` com \`Retry-After\` de 5 s).
+- 429 \`too_many_timeouts\` no texto com stream: a CONTA levou 3 vezes na última hora o stream que fechou por prazo sem o motor entregar nada, ou com ele pensando quase o tempo todo (o 504 \`upstream_timeout\`, ou o stream que acabou vazio ou quase vazio em cerca de 285 s). Este pedido não foi cobrado; espere o \`Retry-After\` (a janela vira em até 1 hora) e repita, ou peça menos raciocínio. A resposta traz \`x-should-retry: false\`, então o SDK da OpenAI não repete sozinho. O texto sem stream não trava por isso. Depois do primeiro desses na hora, o teto de pedidos com stream em aberto da conta encolhe (429 \`too_many_open_requests\` com \`Retry-After\` de 5 s).
 
 ## Modelos de texto de preço variável: sapiens-auto e Jev Router
 

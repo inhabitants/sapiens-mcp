@@ -10,16 +10,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describeConvexError, runWithSessionToken } from "../dist/convexClient.js";
-import { httpUrl } from "../dist/schema.js";
+import { fraseDoErro, httpUrl, inputSchemaDe } from "../dist/schema.js";
 import { assertPublicHttpsUrl, fetchPublicHttps, isPrivateAddress } from "../dist/publicFetch.js";
 import { detectImageMime, localFrameReferences } from "../dist/tools/video.js";
 import { repertorioSchema } from "../dist/tools/repertorio.js";
 import { profileSchema } from "../dist/tools/profile.js";
 import { characterSchema } from "../dist/tools/character.js";
 import { communitySchema } from "../dist/tools/community.js";
+import { voiceJpSchema } from "../dist/tools/voiceJp.js";
 import { gallerySchema, lerPecaLocal, mimeDosBytes } from "../dist/tools/gallery.js";
 import { distribution, distributionSchema } from "../dist/tools/distribution.js";
 import { julgaLegenda } from "../dist/legenda.js";
+import { classificarErro, falha, motivoDaFalha } from "../dist/motivoDaFalha.js";
+import { callTool } from "../dist/registry.js";
 
 // ---------- describeConvexError ----------
 
@@ -476,9 +479,19 @@ test("legenda de obra: título passa, narração da cena é recusada nas contas 
   assert.equal(no("threads", `Eu ia embora https://www.sapiensinteticos.com/video/${"x".repeat(90)} #arte`), null);
 });
 
+test("legenda de obra: no X e no TikTok a saudação com marcação passa, a cena narrada não (R123)", () => {
+  const no = (channel, copy) => julgaLegenda({ channel, copy, categoria: "arte", temMidia: true });
+  const RAPOSA = "A raposa abriu a caixa e achou a própria sala lá dentro. Aí alguém abriu o teto dela.\n\nFeliz Natal! 🎄\n\nSegundo presente, feito no HappyWan, da @Alibaba_Wan, no @HelloCivitai.";
+  for (const canal of ["x", "x-buffer", "tiktok", "tiktok-buffer"]) {
+    assert.equal(no(canal, "Feliz Natal! 🎄\n\n@Alibaba_Wan @HelloCivitai"), null, canal);
+    assert.match(no(canal, RAPOSA).recusa, /NÃO entrou na fila/, canal);
+    assert.equal(no(canal, `Prompt Share\n\n${"Documentary photograph. ".repeat(20)}`), null, canal);
+  }
+});
+
 test("legenda de obra: fora das contas da casa avisa, e o que explica por ofício passa", () => {
   const no = (channel, resto = {}) => julgaLegenda({ channel, copy: O_CARRO, categoria: "arte", temMidia: true, ...resto });
-  assert.match(no("x-buffer").aviso, /LEGENDA DEMAIS/);
+  assert.match(no("x-buffer-2").aviso, /LEGENDA DEMAIS/);
   assert.match(no("bluesky-2").aviso, /LEGENDA DEMAIS/);
   assert.match(no("instagram-pro", { categoria: undefined }).aviso, /se esta peça é obra/);
   assert.equal(no("youtube"), null);
@@ -944,4 +957,155 @@ test("biblioteca: site fora (ou pacote na frente do push) devolve o caminho huma
     assert.equal(out.pagina, "https://www.sapiensinteticos.com/free-stuff");
     assert.equal(out.github, "https://github.com/inhabitants");
   }
+});
+
+// ---------- motivoDaFalha (telemetria) ----------
+
+const erroDoConvex = (data) => Object.assign(new Error("[Request ID: x] Server Error"), { data });
+
+test("classificarErro: cada família de erro da casa cai no seu código", () => {
+  const casos = [
+    [erroDoConvex("INSUFFICIENT_CREDITS"), "sem_saldo"],
+    [erroDoConvex("Sinapses insuficientes. Necessário: 90, saldo: 4. Recarregue."), "sem_saldo"],
+    [erroDoConvex("Saldo em dólar da API insuficiente: US$ 0.0000 livres, e a imagem custa US$ 0.0400."), "sem_saldo"],
+    [erroDoConvex("MCP: sessionToken expirado. Rode /sapiens:login."), "sessao"],
+    [erroDoConvex("Unauthorized"), "sessao"],
+    [erroDoConvex("Muitas buscas seguidas. Espera um instante e tenta de novo."), "limite_de_ritmo"],
+    [erroDoConvex("Você já mandou muitos convites hoje. Tenta de novo amanhã"), "limite_de_ritmo"],
+    [erroDoConvex("O clipe ainda não está pronto. Espera ele completar."), "ainda_nao_pronto"],
+    [erroDoConvex("Brand não encontrado ou não é seu"), "nao_encontrado"],
+    [erroDoConvex("Essa peça não é sua."), "sem_permissao"],
+    [erroDoConvex("Forbidden: este caderno não é seu."), "sem_permissao"],
+    [erroDoConvex("O motor não confirmou o pedido. As Sinapses voltaram; tenta de novo."), "provedor"],
+    [
+      erroDoConvex({ code: "CONTEUDO_BARRADO_NA_CASA", message: "O checker de saída do motor marcou a peça." }),
+      "conteudo_barrado",
+    ],
+    [erroDoConvex("A capa desta peça já saiu."), "recusa_da_casa"],
+    [new Error("[Request ID: abc] Server Error"), "erro_do_servidor"],
+    [new Error("Timeout: o backend Sapiens não respondeu em 120s (x). Se cobra Sinapses, JÁ cobrou."), "timeout"],
+    [new TypeError("fetch failed"), "rede"],
+    [new Error('Faltando arg "imageId" pra essa action.'), "argumento:imageId"],
+    [new Error("action=queue exige title."), "argumento"],
+    [new Error("Provider desconhecido: xpto"), "argumento"],
+    [erroDoConvex("A bio passa de 256 caracteres. Nada foi trocado."), "argumento"],
+    [new Error("Legenda recusada, a peça NÃO entrou na fila."), "legenda_recusada"],
+    [new Error("algo que ninguém previu"), "outro"],
+    [undefined, "outro"],
+  ];
+  for (const [erro, esperado] of casos) {
+    assert.equal(classificarErro(erro), esperado, String(erro?.data?.message ?? erro?.data ?? erro?.message));
+  }
+});
+
+test("classificarErro: do Zod sai o campo do schema, nunca o valor", () => {
+  const { error } = z.object({ title: z.string().max(3) }).safeParse({ title: "segredo da pessoa" });
+  assert.equal(classificarErro(error), "argumento:title");
+  // Chave de um record é conteúdo de quem chamou: fora da forma, sai só "argumento".
+  const solto = z.record(z.string(), z.number()).safeParse({ "frase da pessoa": "x" });
+  assert.equal(classificarErro(solto.error), "argumento");
+});
+
+test("classificarErro: todo código cabe na forma que o Convex aceita", () => {
+  const forma = /^[a-z_]{1,32}(:[A-Za-z0-9_]{1,40})?$/;
+  const { error } = z.object({ capaVideoUrl: z.string() }).safeParse({});
+  for (const e of [error, new Error("x"), erroDoConvex("y"), erroDoConvex("INSUFFICIENT_CREDITS")]) {
+    assert.match(classificarErro(e), forma);
+  }
+});
+
+test("callTool: o motivo fica fora do que o cliente MCP recebe", async () => {
+  const r = await callTool("sapiens_nao_existe", {});
+  assert.equal(motivoDaFalha(r), "tool_desconhecida");
+  assert.deepEqual(Object.keys(r).sort(), ["content", "isError"]);
+  assert.doesNotMatch(JSON.stringify(r), /tool_desconhecida/);
+  assert.equal(motivoDaFalha({ content: [] }), undefined);
+  assert.equal(motivoDaFalha(falha("t", "timeout")), "timeout");
+});
+
+// ---------- contrato com o cliente: schema e frase de erro ----------
+// Os gabaritos saíram do pacote 1.132.0, o último com zod 3 e zod-to-json-schema.
+
+const AMOSTRA = z.object({
+  action: z.enum(["a", "b"]).describe("o que fazer"),
+  n: z.number().int().positive().max(50).default(10).describe("quantos"),
+  pagina: z.number().int().optional(),
+  tags: z.array(z.string().min(2)).max(1).optional().describe("uma só"),
+  slots: z.record(z.string(), z.string()).optional(),
+  spec: z.union([z.record(z.string(), z.any()), z.string()]).optional(),
+  foto: httpUrl().optional(),
+  autor: z.object({ nome: z.string() }).optional(),
+});
+
+test("inputSchemaDe: publica o mesmo JSON que saía com o zod 3", () => {
+  assert.equal(
+    JSON.stringify(inputSchemaDe(AMOSTRA)),
+    '{"type":"object","properties":{' +
+      '"action":{"type":"string","enum":["a","b"],"description":"o que fazer"},' +
+      '"n":{"type":"integer","exclusiveMinimum":0,"maximum":50,"default":10,"description":"quantos"},' +
+      '"pagina":{"type":"integer"},' +
+      '"tags":{"type":"array","items":{"type":"string","minLength":2},"maxItems":1,"description":"uma só"},' +
+      '"slots":{"type":"object","additionalProperties":{"type":"string"}},' +
+      '"spec":{"anyOf":[{"type":"object","additionalProperties":{}},{"type":"string"}]},' +
+      '"foto":{"type":"string","format":"uri"},' +
+      '"autor":{"type":"object","properties":{"nome":{"type":"string"}},"required":["nome"],"additionalProperties":false}},' +
+      '"required":["action"],"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"}',
+  );
+});
+
+test("fraseDoErro: o agente lê a mesma frase que lia com o zod 3", async () => {
+  const frase = (args) => describeConvexError(AMOSTRA.safeParse(args, { error: fraseDoErro }).error);
+  assert.equal(frase({}), "Argumentos inválidos: action: Required");
+  assert.equal(
+    frase({ action: "c", n: 1.5, pagina: "2", tags: ["x"], slots: "x", spec: 3, foto: "x", autor: {} }),
+    "Argumentos inválidos: action: Invalid enum value. Expected 'a' | 'b', received 'c'; n: Expected integer, received float; " +
+      "pagina: Expected number, received string; tags.0: String must contain at least 2 character(s); " +
+      "slots: Expected object, received string; spec: Invalid input; " +
+      "foto: Invalid url; foto: URL deve ser http(s) pública (sem localhost nem IP privado).; autor.nome: Required",
+  );
+  assert.equal(
+    frase({ action: 7, n: 51, tags: "x", slots: { a: 1 }, foto: "http://localhost/a.png", autor: null }),
+    "Argumentos inválidos: action: Expected 'a' | 'b', received number; n: Number must be less than or equal to 50; " +
+      "tags: Expected array, received string; slots.a: Expected string, received number; " +
+      "foto: URL deve ser http(s) pública (sem localhost nem IP privado).; autor: Expected object, received null",
+  );
+  assert.equal(frase({ action: "a", n: 0 }), "Argumentos inválidos: n: Number must be greater than 0");
+  // A única que muda: lista acima do teto para ali, sem um erro por item (GHSA-mrhx-c7xc-m3w5).
+  assert.equal(frase({ action: "a", tags: ["ok", "x"] }), "Argumentos inválidos: tags: Array must contain at most 1 element(s)");
+  // E é essa que chega no cliente, não a da lib.
+  assert.match((await callTool("sapiens_pipeline", {})).content[0].text, /action: Required ->/);
+});
+
+test("voiceJpSchema: a usedSeed de 63 bits volta como seed", () => {
+  const args = { action: "speak", text: "はい", seed: 2 ** 62 };
+  assert.equal(voiceJpSchema.parse(args).seed, args.seed);
+  assert.equal(voiceJpSchema.safeParse({ ...args, seed: 1.5 }).success, false);
+  assert.equal(inputSchemaDe(voiceJpSchema).properties.seed.type, "integer");
+});
+
+// ---------- versão: quem está atrasado de verdade ----------
+
+import { MCP_VERSION, versaoAtrasada } from "../dist/version.js";
+
+test("versaoAtrasada: compara número, e versão ilegível não é versão velha", () => {
+  assert.equal(versaoAtrasada("1.9.0", "1.10.0"), true);
+  assert.equal(versaoAtrasada("1.131.9", "1.132.0"), true);
+  assert.equal(versaoAtrasada("1.132.0", "1.132.0"), false);
+  assert.equal(versaoAtrasada("1.133.0", "1.132.0"), false, "o checkout entre o bump e o publish");
+  assert.equal(versaoAtrasada("2.0.0", "1.132.5"), false);
+  assert.equal(versaoAtrasada("unknown", "1.132.0"), null);
+  assert.equal(versaoAtrasada("1.132.0", ""), null);
+});
+
+test("sapiens_meta version: o MCP instalado e atrasado continua sendo avisado", async () => {
+  const comUltima = (version) => comFetch(async () => Response.json({ version }), () => meta({ action: "version" }));
+
+  const atras = await comUltima("999.0.0");
+  assert.equal(atras.version, MCP_VERSION);
+  assert.equal(atras.upToDate, false);
+  assert.match(atras.note, /ATRASADO/);
+  assert.equal(atras.canal, "npm");
+
+  assert.equal((await comUltima(MCP_VERSION)).upToDate, true);
+  assert.equal((await comUltima("0.0.1")).upToDate, true, "à frente do npm não é atraso");
 });

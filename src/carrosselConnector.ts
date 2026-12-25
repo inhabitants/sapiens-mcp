@@ -1,7 +1,8 @@
 import { z, ZodError } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
 import { carrossel } from "./tools/carrossel.js";
 import { describeConvexError, getSessionToken, touchSession } from "./convexClient.js";
+import { classificarErro, falha } from "./motivoDaFalha.js";
+import { fraseDoErro, inputSchemaDe } from "./schema.js";
 
 /**
  * O CONECTOR DO CARROSSEL (Sint.fyi Carousel): a superfície enxuta que vai pro
@@ -56,7 +57,8 @@ const SCHEMAS = {
   get_carousel: z.object({ carouselId: CAROUSEL_ID }),
   update_carousel: z.object({
     carouselId: CAROUSEL_ID,
-    payload: PAYLOAD,
+    // O zod 4 poria o `z.any()` no `required`, onde ele nunca esteve; a falta quem cobra é o handler.
+    payload: PAYLOAD.optional(),
     title: z.string().optional().describe("Rename the carousel (optional)."),
     baseUpdatedAt: z
       .number()
@@ -207,7 +209,7 @@ export function buildCarrosselToolList() {
       // Na raiz (spec 2025-06-18) e nas anotações: o portal recusa tool sem title.
       title: t.title,
       description: t.description,
-      inputSchema: zodToJsonSchema(SCHEMAS[name] as any) as any,
+      inputSchema: inputSchemaDe(SCHEMAS[name]),
       annotations: {
         title: t.title,
         readOnlyHint: t.readOnly,
@@ -234,15 +236,10 @@ export async function callCarrosselTool(
   isError?: boolean;
 }> {
   if (!isCarrosselTool(name)) {
-    return {
-      content: [
-        {
-          type: "text",
-          text: `Unknown tool: ${name}. This connector's tools are: ${Object.keys(TOOLS).join(", ")}.`,
-        },
-      ],
-      isError: true,
-    };
+    return falha(
+      `Unknown tool: ${name}. This connector's tools are: ${Object.keys(TOOLS).join(", ")}.`,
+      "tool_desconhecida",
+    );
   }
   // Renova a sessão por uso, como no registry (janela deslizante do servidor).
   try {
@@ -251,7 +248,7 @@ export async function callCarrosselTool(
     // sem sessão: a própria tool devolve o erro
   }
   try {
-    const args = SCHEMAS[name].parse(rawArgs ?? {});
+    const args = SCHEMAS[name].parse(rawArgs ?? {}, { error: fraseDoErro });
     const result = await TOOLS[name].handler(args);
     const structuredContent =
       result && typeof result === "object" && !Array.isArray(result)
@@ -266,9 +263,6 @@ export async function callCarrosselTool(
       e instanceof ZodError
         ? " -> Call again with the field fixed. Never repeat the identical call."
         : "";
-    return {
-      content: [{ type: "text", text: `Error: ${describeConvexError(e)}${fix}` }],
-      isError: true,
-    };
+    return falha(`Error: ${describeConvexError(e)}${fix}`, classificarErro(e));
   }
 }
