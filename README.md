@@ -57,6 +57,8 @@ Node 18+. The backend URL is built in, nothing to configure. Then log in: open [
 
 Works in Gemini CLI, Cursor, Antigravity, Claude Code and any MCP-speaking client. Only the way you add it changes.
 
+Connected? [Leave a star on the repo](https://github.com/inhabitants/sapiens-mcp) so more people find the server.
+
 ## What you can ask (and the cost in Sinapses)
 
 ![Helen with one arm extended, orbited by a camera lens, film reels, a vinyl record, an open notebook and a studio microphone](https://sapiensinteticos.b-cdn.net/borderlessprotocol/2026/07/1785430870745_waml5a.webp)
