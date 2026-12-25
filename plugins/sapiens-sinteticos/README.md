@@ -26,7 +26,7 @@ Keys go to your system's secure credential store and leave your computer only to
 
 ## First run
 
-Ask Claude "what can Sapiens do?". To connect your account, generate a code at https://www.sapiensinteticos.com/conectar-claude and tell Claude "connect my Sapiens account, code XXXX-XXXX".
+Ask Claude "what can Sapiens do?". To connect your account, tell Claude "connect my Sapiens account": the sign-in page opens in your browser, you authorize it and go back to the chat.
 
 ## Using another app?
 
@@ -39,6 +39,7 @@ Ask Claude "what can Sapiens do?". To connect your account, generate a code at h
 
 ## Skills
 
+- `regras-de-ouro`: Regras de ouro do operador
 - `primeiros-passos`: Primeiros passos e armadilhas
 - `voz-da-casa`: A voz da casa
 - `repertorio`: Repertório: guardar obra e ferramenta no acervo
@@ -51,11 +52,13 @@ Ask Claude "what can Sapiens do?". To connect your account, generate a code at h
 - `companhia`: Modo Companhia (o Sintético veste você)
 - `trilhas`: Trilhas e Desafios
 - `minha-voz`: Instalar a voz do usuário neste projeto
+- `entrevista-de-voz`: Entrevista de voz (a voz que sai da boca da pessoa)
 - `minha-soul`: Instalar a soul do Sintético neste projeto
 - `curriculo`: Currículo PRO
 - `pontes`: Pontes: gerar com a sua chave e trazer pro acervo
 - `publicar`: Publicar nas redes da pessoa
 - `carrossel`: Carrossel: gerar, escrever, pôr foto e entregar
+- `creditos`: Crédito de startup: pedir sem queimar a conta
 - `sapiens-api`: API da conta: texto, imagem e vídeo em código
 
 ## Data

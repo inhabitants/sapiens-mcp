@@ -14,7 +14,7 @@ Voz é da PESSOA. Soul é do Sintético dela (a skill é outra: minha-soul). Nã
 ## Passo a passo
 
 1. `sapiens_profile action=voz` devolve o contrato `sapiens.voz/v1`. Não cobra Sinapse.
-2. Escreva `.claude/skills/sapiens-voz/SKILL.md` na raiz do projeto atual, no molde abaixo. Pasta que não existe, você cria. Arquivo que já existe, você sobrescreve: é o retrato de hoje. (Projeto que ainda tem `.claude/skills/sapiens-soul/SKILL.md` com o retrato da pessoa, de antes do rename: apague, porque esse caminho agora é da soul do Sintético.)
+2. Escreva `.claude/skills/sapiens-voz/SKILL.md` na raiz do projeto atual, no molde abaixo. Pasta que não existe, você cria. Arquivo que já existe, você sobrescreve: é o retrato de hoje. Só o SKILL.md: `VOZ.md` e `RESPOSTAS.md` na mesma pasta são da entrevista de voz (skill `entrevista-de-voz`), a voz dita pela própria pessoa, e nunca se apagam nem se reescrevem por aqui. (Projeto que ainda tem `.claude/skills/sapiens-soul/SKILL.md` com o retrato da pessoa, de antes do rename: apague, porque esse caminho agora é da soul do Sintético.)
 3. Confirme em UMA linha: o caminho do arquivo e a data do retrato. Não despeje o JSON na conversa.
 
 Se a pessoa não estiver dentro de um projeto (conversa sem pasta, claude.ai), diga onde o arquivo deveria morar e ofereça o conteúdo pra ela colar.
@@ -50,6 +50,8 @@ Retrato de <data legível do generatedAt>, contrato sapiens.voz/v1. É um instan
 
 ## Como usar isto
 Escrevendo pra essa pessoa ou no lugar dela: puxe a referência do repertório dela antes de inventar uma. O jeito de decidir está nos eixos. Na dúvida entre duas opções, escolha a que combina com o que já está aqui.
+
+Se existir VOZ.md nesta pasta, leia antes de escrever: é a voz dita por ela numa entrevista, e vence este retrato em qualquer conflito.
 
 ## Dados brutos
 ```json

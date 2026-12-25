@@ -26,7 +26,7 @@ A chave vai pro cofre do sistema e sai do seu computador só pro provedor. Pra t
 
 ## Primeira vez
 
-Pergunte "o que o Sapiens faz?". Pra conectar a conta, gere o código em https://www.sapiensinteticos.com/conectar-claude e diga "conecta minha conta Sapiens, código XXXX-XXXX".
+Pergunte "o que o Sapiens faz?". Pra conectar a conta, diga "conecta minha conta Sapiens": a página de login abre no navegador, você autoriza e volta pra conversa.
 
 ## Usa outro app?
 
@@ -39,6 +39,7 @@ Pergunte "o que o Sapiens faz?". Pra conectar a conta, gere o código em https:/
 
 ## Skills
 
+- `regras-de-ouro`: Regras de ouro do operador
 - `primeiros-passos`: Primeiros passos e armadilhas
 - `voz-da-casa`: A voz da casa
 - `repertorio`: Repertório: guardar obra e ferramenta no acervo
@@ -51,11 +52,13 @@ Pergunte "o que o Sapiens faz?". Pra conectar a conta, gere o código em https:/
 - `companhia`: Modo Companhia (o Sintético veste você)
 - `trilhas`: Trilhas e Desafios
 - `minha-voz`: Instalar a voz do usuário neste projeto
+- `entrevista-de-voz`: Entrevista de voz (a voz que sai da boca da pessoa)
 - `minha-soul`: Instalar a soul do Sintético neste projeto
 - `curriculo`: Currículo PRO
 - `pontes`: Pontes: gerar com a sua chave e trazer pro acervo
 - `publicar`: Publicar nas redes da pessoa
 - `carrossel`: Carrossel: gerar, escrever, pôr foto e entregar
+- `creditos`: Crédito de startup: pedir sem queimar a conta
 - `sapiens-api`: API da conta: texto, imagem e vídeo em código
 
 ## Dados

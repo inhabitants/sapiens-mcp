@@ -11,23 +11,33 @@ description: "Como escrever prompt de imagem que sai com a cara do Sapiens (full
 
 Proibidos no prompt: "tarot card illustration", "intimate scale", "card-style portrait", "watercolor portrait of", "small subject in vast landscape". São os padrões que sabotam o resultado e entregam imagem genérica.
 
+## Família primeiro, variante depois
+
+Escolha a família do motor pelo trabalho (foto, anime, texto legível na arte, a mesma personagem numa cena nova) e só então compare as variantes dela entre si. Trocar de família porque uma variante é mais barata costuma trocar o resultado inteiro; trocar de variante dentro da família troca preço e acabamento, não o motor.
+
+Texto legível na arte (placa, rótulo, pôster com acento): a família GPT Image é a de referência. Dentro dela, o 2.5 acerta letra pequena e acento cobrando menos que o 2 High; o Flare é o rápido, o Sunburst segura composição densa e edição em várias voltas.
+
+## Uma peça antes do lote
+
+Gere UMA, olhe, e só então peça as outras com o mesmo prompt. Prompt errado num lote de quatro sai errado quatro vezes, e cobra as quatro.
+
 ## O básico
 
 `action=generate` com `prompt`, `model` e `aspectRatio`. `action=models` (sem custo, sem login) lista o catálogo vivo com preço atual, resolução máxima e se o modelo aceita referência.
 
+Sem `model`, a peça sai no GPT Image 2.5 Flare (`gpt-image-2-5-flare`, o padrão da casa): aceita referência, recorta fundo e acerta letra. O Nano Banana 3 (`nano-banana-2`) é o segundo, e é ele que você pede quando precisa de edição por área, de 2K ou 4K ou da proporção exata: a linha GPT Image sai só em 1024x1024, 1536x1024 ou 1024x1536, e o `aspectRatio` escolhe o mais perto (9:16 vira 2:3).
+
 O preço de `models` é o do 1K. Sem `size`, nano-banana-2, nano-banana-max e a família Krea 2 geram em 2K e somam o adder de 2K: passe `size: "1K"` quando o barato importar mais. O que foi debitado de verdade volta em `custoSinapses` no retorno do generate; cite esse, não o da lista.
 
-## Escolher motor em dois passos
+## Escolher motor pelos campos do catálogo
 
 A lista de action=models é longa e segue a ordem da prateleira da casa, não o preço, e nenhuma das duas é a pergunta de quem vai gerar. Três campos do payload resolvem isso:
 
 - bestFor: pra que o motor serve, num vocabulário fechado (foto, anime, texto pra palavra legível na arte, personagem pra segurar a mesma pessoa, adulto). FILTRE por aqui antes de comparar preço.
-- family + variant: motores com a MESMA family são o mesmo motor em versão diferente (Flux.2 Klein tem Base, Anime, Celular e Transparência; Krea 2 tem Realism e Transparência; Gemini tem 3 Pro e Nano Banana 2.1; GPT Image tem 2 Low, 2 High, 2.5 Flare e 2.5 Sunburst). O retorno traz um índice families já montado.
-- ousadia: nudez é NÍVEL, não motor. Quando o campo vem preenchido, a mesma escolha tem uma versão com nudez: gere com `ousadia.model` + `loraIntensity` (suave, medio, forte) pra ter nudez, e com o id da linha pra não ter. Não procure um motor "+18" ou "Nu" separado na lista: ele virou este campo.
+- family + variant: motores com a MESMA family são o mesmo motor em versão diferente (Flux.2 Klein tem Base, Anime, Celular e Transparência; Krea 2 tem Realism e Transparência; Gemini tem 3 Pro e Nano Banana 3; GPT Image tem 2 Low, 2 High, 2.5 Flare e 2.5 Sunburst). O retorno traz um índice families já montado.
+- ousadia: nudez é NÍVEL, não motor. Quando o campo vem preenchido, a mesma escolha tem uma versão com nudez: gere com `ousadia.model` + `loraIntensity` (suave, medio, forte) pra ter nudez, e com o id da linha pra não ter. Pra regular fino, `loraStrength` manda a força pelo número, dentro da faixa do campo `ousadiaRegua` do motor com Ousadia (acima do forte ninguém mediu). Não procure um motor "+18" ou "Nu" separado na lista: ele virou este campo.
 
-Texto legível na arte (placa, rótulo, pôster com acento): a família GPT Image é a de referência. Dentro dela, o 2.5 acerta letra pequena e acento cobrando menos que o 2 High; o Flare é o rápido, o Sunburst segura composição densa e edição em várias voltas. O preço vivo de cada um sai em action=models.
-
-O caminho: filtre por bestFor, escolha a família, e só então compare as variantes dela entre si. Trocar de família porque uma variante é mais barata costuma trocar o resultado inteiro; trocar de variante dentro da família troca preço e acabamento, não o motor.
+O caminho: filtre por bestFor, escolha a família pela regra lá de cima, e só então compare as variantes dela entre si. O preço vivo de cada uma sai em action=models.
 
 ## Multi-referência
 
@@ -47,14 +57,16 @@ Pra mudar SÓ um pedaço da peça (trocar o objeto da mão, apagar uma placa, p�
 - As caixas vão em FRAÇÃO da imagem, de 0 a 1, com origem no canto SUPERIOR ESQUERDO: `{x, y, w, h}`, x e y no canto superior esquerdo da caixa. `shape: "ellipse"` (o default) marca a elipse inscrita na caixa; `"rect"` marca a caixa inteira. Até 8 caixas.
 - OLHE a peça antes (`sapiens_gallery action=get`) pra estimar as coordenadas, e marque com folga: área justa corta a sombra e o reflexo do que entra.
 - O `prompt` descreve só o que entra na área, nunca a cena inteira.
-- Motor: o que tiver `supportsMaskEdit` em `action=models` (hoje nano-banana-2 e nano-banana-max). A peça sai na proporção e no tamanho da origem, lado maior até 2048, pelo preço da geração comum.
+- Motor: o que tiver `supportsMaskEdit` em `action=models` (hoje nano-banana-2 e nano-banana-max; sem `model`, a área já vai pro nano-banana-2, porque o padrão da casa é da linha GPT, que não edita por área). A peça sai na proporção e no tamanho da origem, lado maior até 2048, pelo preço da geração comum.
+- Tamanho: deixe o `size` no padrão (2K nesses dois motores) ou passe `size: "2K"`. Em `size: "1K"` o motor desenha em resolução menor e a casa estica o resultado pra caber na peça, então a área editada volta mole ao lado do resto nítido. Medido em 11/nov/2026 numa peça de 2048 de lado: a área guardou 18% da nitidez da origem em 1K e 76% em 2K. O 2K soma o adder de resolução ao preço (o valor vivo sai em `action=models`).
 - Recusa sem cobrar: área vazia, área que cobre quase a imagem toda (aí é `mode=edit` comum, sem `maskRegions`), mais de uma referência, motor sem o campo.
 
 ## Fundo transparente
 
 Peça que vai virar overlay, sticker, slide ou camada de vídeo nasce recortada: `action=generate` com `transparentBackground: true`. O próprio motor desenha só o sujeito e devolve PNG com alpha, pelo preço da geração comum, sem passar pelo Remover Fundo pago depois (que adivinha o contorno; aqui quem sabe onde o sujeito acaba é quem desenhou).
 
-- Motor: o que tiver `supportsTransparentBackground` em `action=models` (hoje a linha GPT Image: 2 Low, 2 High, 2.5 Flare e 2.5 Sunburst). Passe o `model` junto: o default (nano-banana-2) não faz e recusa sem cobrar.
+- Motor: o que tiver `supportsTransparentBackground` em `action=models` (hoje a linha GPT Image: 2 Low, 2 High, 2.5 Flare, 2.5 Sunburst, 2.6 Flare e 2.6 Sunburst, e o Nano Banana 3, `nano-banana-2`). O padrão da casa (gpt-image-2-5-flare) já faz; fora deles, o motor recusa sem cobrar.
+- Sprite de jogo (personagem em vários quadros): no `nano-banana-2`, gere primeiro o quadro parado com fundo transparente e passe ELE como referência de cada quadro seguinte (andando, pulando), um pedido por quadro. Descreva a pose de cada quadro com o corpo inteiro (qual perna na frente, os dois pés no ar), senão dois quadros de caminhada saem iguais.
 - O sujeito continua oversized, mas SEM cenário: descreva só o que fica ("a single red ceramic teapot, isolated subject, crisp edges, no shadow"). Chão, parede ou céu escritos no prompt viram fundo pintado.
 - A peça sobe em PNG (não webp) e volta em `sapiens_gallery` com `transparentBackground: true`. Se o motor devolver fundo chapado, a geração falha e estorna.
 

@@ -5,9 +5,42 @@ description: "Qual modelo de vídeo usar, como iterar barato, referências e sto
 
 # Vídeo: escolher modelo sem queimar Sinapses
 
-## Antes de tudo
+## Cote, confirme, e só então dispare
 
-`action=create` EXIGE `model`. Sem model, falha de cara. Vídeo é o mais caro: confirme com a pessoa antes de disparar.
+Vídeo é a geração mais cara da casa. Antes de disparar, cote a configuração EXATA (a cotação é de graça) e confirme com a pessoa a duração, a resolução e o número cotado. Motor de preço por segundo não tem "um preço": o mesmo modelo custa várias vezes mais em 1080p e 30 s do que em 720p e 5 s. Dizer o piso da tabela como se fosse o preço final é o jeito mais rápido de queimar a confiança da pessoa: a cobrança vem maior e a culpa é sua.
+
+## Iterar barato, fechar caro
+
+A linha Seedance 2.0 tem três variantes do mesmo motor: o Seedance 2.0 Mini (o mais barato da linha), o Seedance 2.0 Fast (no meio) e o Seedance 2.0 (o padrão). Mini e Fast param em 720p; o padrão vai a 1080p. Itere enquadramento e prompt no Mini e feche no padrão quando o take estiver certo. Antes de trocar, confira na lista de modelos o que cada variante aceita: elas não levam as mesmas entradas em todo modo.
+
+## Take longo
+
+O Seedance 2.5 é a geração seguinte, não um quarto tier da 2.0: take de 4 a 30 s num fôlego (a linha 2.0 para em 15 s), cerca de 1,5x o preço por segundo do padrão, teto de 720p. Aqui a duração pesa mais que o motor, porque o preço cresce a cada segundo: cheque o saldo e confirme a duração antes. Precisa de 1080p? É o Seedance 2.0 padrão; a 2.5 não substitui.
+
+## Frame ou referência
+
+São dois jeitos diferentes de mandar imagem, e no Seedance e no MiniMax H3 eles não se misturam no mesmo take:
+
+- FRAME: a imagem VIRA o primeiro quadro (e, onde o motor aceita, o último). O take nasce dela.
+- REFERÊNCIA: a imagem diz QUEM e O QUÊ, e o quadro sai do prompt.
+
+Quer a pessoa da foto no take? Mande a foto como referência e descreva o primeiro quadro no prompt. Quer o quadro exato? Só o frame inicial.
+
+## Storyboard: o fluxo que dá o melhor resultado
+
+1. Gere uma folha de key poses: o personagem nas poses do take, numa imagem só.
+2. Mande a folha e a ficha do personagem como REFERÊNCIA num take novo, nunca como primeiro frame.
+3. Descreva o take contínuo no prompt, citando cada referência pela ordem e mandando ignorar o traço do sketch.
+
+Dá pra somar um clipe de movimento como referência: a coreografia e a câmera dele guiam o take, que é outra filmagem, não uma edição do clipe.
+
+## Um take por vez
+
+Vídeo é assíncrono: o pedido volta na hora com um id e o take termina minutos depois. Nunca dispare de novo enquanto o anterior renderiza, porque cria outro take e cobra outra vez. Acompanhe pelo id; falha do motor devolve o valor sozinha.
+
+## Antes do create
+
+`action=create` EXIGE `model`. Sem model, falha de cara.
 
 `action=models` (sem custo, sem login) lista os modelos ativos com durações, resoluções, disponibilidade e a FAIXA de preço: o padrão, o piso e o teto, cada um dizendo em qual configuração acontece. Motor de preço-por-segundo não tem "um preço": o mesmo modelo custa 3x mais em 1080p e 30s do que em 720p e 5s.
 
@@ -15,9 +48,9 @@ Dois campos do payload evitam garimpo na lista. bestFor diz pra que o motor serv
 
 `action=price` (sem custo, sem login) cota a configuração EXATA antes de rodar: passe `model`, `durationSec`, `resolution` e `audio` e receba o número que vai ser debitado, calculado pela mesma função que cobra. Ela também avisa quando o motor não aceita o que você pediu e vai cobrar outra coisa (`clamped`), o que acontece quando a duração não existe no enum ou a resolução cai num tier diferente.
 
-Use `price` sempre que a pessoa perguntar quanto custa, e ANTES de qualquer `create` que não seja o default. Dizer o piso como se fosse o preço final é o jeito mais rápido de queimar a confiança dela: a cobrança vem maior e a culpa é sua.
+Use `price` sempre que a pessoa perguntar quanto custa, e ANTES de qualquer `create` que não seja o default.
 
-## Iterar barato, fechar caro
+## A linha Seedance 2.0 por aqui
 
 Os três Seedance 2.0 têm o MESMO repertório (referência, frame inicial e final, vídeo de movimento, áudio nativo):
 
@@ -27,13 +60,11 @@ Os três Seedance 2.0 têm o MESMO repertório (referência, frame inicial e fin
 | `sapiens-video-seedance-2-fast` | 20% menos | 720p |
 | `sapiens-video-seedance` | padrão | 1080p |
 
-Itere enquadramento e prompt no Mini, feche no padrão quando o take estiver certo. Economiza Sinapses da pessoa sem trocar de fluxo. Pedir 1080p nos dois de cima entrega e cobra 720p.
+Pedir 1080p nos dois de cima entrega e cobra 720p.
 
-## Quando o take precisa ser longo
+## O take longo por aqui
 
-`sapiens-video-seedance-25` (Seedance 2.5) é a geração seguinte, não um quarto tier da 2.0. O que ela abre: take de 4 a **30s** num fôlego (a linha 2.0 para em 15s), edição e extensão de vídeo, e áudio como referência além de imagem e vídeo. O que ela cobra por isso: ~1,5x o preço por segundo do padrão, e teto de 720p.
-
-Duração é o que pesa aqui, não o modelo: um take de 30s em 720p passa de 40 mil Sinapses. Cheque o saldo e confirme a duração com a pessoa ANTES de disparar. Precisa de 1080p? É `sapiens-video-seedance` mesmo, a 2.5 não substitui o padrão.
+`sapiens-video-seedance-25` é o Seedance 2.5. Além do take de até **30s**, ela abre edição e extensão de vídeo, e áudio como referência além de imagem e vídeo. Um take de 30s em 720p passa de 40 mil Sinapses: cheque o saldo antes. O 1080p é o `sapiens-video-seedance`.
 
 ## Quando a personagem canta ou fala com o SEU áudio
 
@@ -61,12 +92,13 @@ O preço é pelo SEGUNDO DO ÁUDIO: o servidor mede o arquivo antes de cobrar, e
 - `sapiens-video-kling`: Kling 3.0 Pro, anima imagem, 3 a 15s, som opcional.
 - `sapiens-video-wan`: WAN 2.5, imagem que fala ou canta, com lip-sync, 5 ou 10s.
 - `sapiens-video-wan-3`: WAN 3.0, texto ou imagem, som nativo, frame final e 1080p, 5 a 10s.
+- `sapiens-video-happywan`: HappyWan, o WAN novo da Alibaba (o 4.0), no mesmo contrato e no mesmo preço do WAN 3.0: texto ou imagem, som nativo, frame final e 1080p; 5 a 10s (no 1080p, até 8s).
 - `sapiens-video-flux-3-max`: FLUX 3 Max, texto ou imagem, 5 a 20s em `720p` ou `1080p`, som nativo e frame final (só junto do inicial). Segue o prompt de perto e volta rápido. Não aceita referência de personagem nem vídeo de movimento.
 - `sapiens-video-kling-motion`: passa o movimento de um vídeo pra uma imagem. Precisa de pessoa com tronco visível na imagem E no vídeo.
 - `sapiens-video-shot-mimic`: recria o plano, a câmera e os cortes de um vídeo de referência como cena nova.
-- `sapiens-video-omni-12`: Gemini Omni 1.2, texto ou imagem vira clipe de 4, 6, 8, 10, 12 ou 15s (sem `durationSec`, 10s) com áudio nativo, de `360p` a `4k` (sem `resolution`, 720p). O preço é por segundo e por resolução: o take de 4s custa 40% do de 10s, o 360p custa 1/3 do 720p, o 1080p 1,5x e o 4k 3x. Aceita até 6 imagens de referência (3 por personagem, até 2 personagens, cada um descrito no prompt) além do frame inicial e do final, e até 3 vídeos de referência em `referenceVideoUrls`, de até 3 s cada (1 só no take de 11 a 15 s, e só em take novo, nunca na edição ou na extensão): o clipe dá a aparência de quem aparece nele (rosto, corpo, roupa), não o movimento, e não muda o preço. Pra copiar coreografia, Seedance. Edita e estende um vídeo SEU: `sourceVideoId` (da galeria) ou `sourceVideoUrl` (link da casa), mp4 até 15 s, com `sourceVideoMode` `edit` (o padrão: a mesma cena com a mudança pedida, cobrada pelo tamanho do clipe; é como se troca a pessoa de um vídeo pelo seu personagem, com a ficha dele em `referenceImageIds`) ou `extend` (o pedaço seguinte, até 10s por vez, cobrado pelo `durationSec`). A proporção sai a do clipe. O truque: `editOfImageId` aponta um vídeo Omni seu e o prompt vira instrução de edição sobre a MESMA cena (troca item ou personagem, preserva câmera e ambiente). É o caminho pra variações com continuidade: gera a base uma vez, edita N vezes. Cada edição debita como geração nova. Pra ir ADIANTE no tempo é `action=extend` (o pedaço seguinte, cobrado pela duração dele): o arquivo de cada parte já traz as anteriores na frente, então a última parte pronta é o filme inteiro. Não emende as partes, a abertura repete; `action=chain` aponta o `filmeInteiro`.
+- `sapiens-video-omni-12`: Gemini Omni 1.2, texto ou imagem vira clipe de 3, 4, 6, 8, 10, 12 ou 15s (sem `durationSec`, 10s) com áudio nativo, de `360p` a `4k` (sem `resolution`, 720p). O preço é por segundo e por resolução: o take de 4s custa 40% do de 10s, o 360p custa 1/3 do 720p, o 1080p 1,5x e o 4k 3x. Aceita até 6 imagens de referência (3 por personagem, até 2 personagens, cada um descrito no prompt) além do frame inicial e do final, e até 3 vídeos de referência em `referenceVideoUrls`, de até 3 s cada (1 só no take de 11 a 15 s, e só em take novo, nunca na edição ou na extensão): o clipe dá a aparência de quem aparece nele (rosto, corpo, roupa), não o movimento, e não muda o preço. Pra copiar coreografia, Seedance. Edita e estende um vídeo SEU: `sourceVideoId` (da galeria) ou `sourceVideoUrl` (link da casa), mp4 até 15 s, com `sourceVideoMode` `edit` (o padrão: a mesma cena com a mudança pedida, cobrada pelo tamanho do clipe; é como se troca a pessoa de um vídeo pelo seu personagem, com a ficha dele em `referenceImageIds`) ou `extend` (o pedaço seguinte, até 10s por vez, cobrado pelo `durationSec`). A proporção sai a do clipe. O truque: `editOfImageId` aponta um vídeo Omni seu e o prompt vira instrução de edição sobre a MESMA cena (troca item ou personagem, preserva câmera e ambiente). É o caminho pra variações com continuidade: gera a base uma vez, edita N vezes. Cada edição debita como geração nova. Pra ir ADIANTE no tempo é `action=extend` (o pedaço seguinte, cobrado pela duração dele): o arquivo de cada parte já traz as anteriores na frente, então a última parte pronta é o filme inteiro. Não emende as partes, a abertura repete; `action=chain` aponta o `filmeInteiro`.
 - `sapiens-video-omni` (Gemini Omni 1.0) e `sapiens-video-lite` / `-fast` / `-quality` (Veo 3.1): SAÍRAM. O Google apagou os quatro em 22/10/2026 e o pedido é recusado antes de cobrar. O sucessor é o `sapiens-video-omni-12`.
-- `sapiens-video-omni-11` (Gemini Omni 1.1): saiu da prateleira em 05/11/2026. Pedido novo com esse id roda no 1.2 e é cobrado como ele; take antigo do 1.1 continua nele.
+- `sapiens-video-omni-11` (Gemini Omni 1.1): saiu da prateleira em 05/11/2026. Pedido novo com esse id roda no 1.2 e é cobrado como ele, e desde 03/12/2026 a continuação de take antigo do 1.1 também.
 
 ## Receita de take (`templateSlug`), quando o formato já tem forma
 
@@ -83,19 +115,19 @@ O `brief` aceita `subject`, `persona`, `hook` (`line` e `emotion`), `shots` (cad
 
 `action=templates` (sem custo, sem login) lista o catálogo vivo: spec default, o que dá pra sobrepor e os `briefFields` que cada receita realmente usa. Override fora da whitelist é recusado com as opções na mensagem.
 
-## Fluxo storyboard (o que dá o melhor resultado)
+## Storyboard e referência por aqui
 
 Imagens de REFERÊNCIA via `referenceImageIds` / `referenceImageUrls` / `referenceImagePaths` guiam estilo, personagem e composição SEM virar o primeiro frame. O teto é do motor: 4 no Seedance 2.0, 9 no H3.
 
-1. Gere a folha de key poses com `sapiens_image templateSlug='storyboard-sapiens-v1'`.
-2. Passe folha e personagem como refs num text-to-video.
-3. Descreva o take contínuo no prompt, citando as refs por descrição e mandando ignorar o traço do sketch.
+A folha de key poses do storyboard sai de `sapiens_image templateSlug='storyboard-sapiens-v1'`; folha e personagem entram como refs num text-to-video.
 
-Dá pra somar 1 vídeo de movimento via `referenceVideoUrls` (até 15s, host da casa): a coreografia e a câmera do clipe guiam o take.
+O vídeo de movimento vai em `referenceVideoUrls` (1 clipe, até 15s, host da casa).
 
 Frame inicial e final: `startImageId`/`endImageId` (galeria) ou `startImageUrl`/`endImageUrl`. Arquivo local (`startImagePath`) só funciona no MCP instalado via stdio, nunca no remoto. Suporte a frame final varia por modelo.
 
-Frame de borda e referência são caminhos EXCLUSIVOS no Seedance 2.0/Fast/Mini/2.5 e no H3: ou o take nasce do frame (`startImage*`/`endImage*`), ou das referências (`referenceImage*`/`referenceVideoUrls`), nunca dos dois. No Seedance a mistura é recusada antes de cobrar; no H3 a referência troca o endpoint e o frame inicial fica de fora. Quer a pessoa da foto no take? Mande a foto como referência e descreva o primeiro quadro no prompt; quer o quadro exato? Só o frame inicial.
+LOOP (o take de GIF de reação): a MESMA peça em `startImageId` e `endImageId`. No `sapiens-video-omni-12` ela entra como primeiro e como último frame, e o movimento sai dela e volta nela, sem emenda (conta duas no teto de imagens). Em `360p` e 3s é o vídeo mais barato da casa (cote em `action=price`); pronto o take, `action=gif` entrega o .gif.
+
+Frame de borda e referência são caminhos EXCLUSIVOS no Seedance 2.0/Fast/Mini/2.5 e no H3: ou o take nasce do frame (`startImage*`/`endImage*`), ou das referências (`referenceImage*`/`referenceVideoUrls`), nunca dos dois. No Seedance a mistura é recusada antes de cobrar; no H3 a referência troca o endpoint e o frame inicial fica de fora.
 
 ## É assíncrono
 
@@ -108,6 +140,7 @@ NÃO chame create de novo enquanto renderiza: cria outro vídeo e cobra de novo.
 As ações da ficha do site saem por aqui, e cada uma vira peça nova na galeria, com o original intacto:
 
 - `trim`: `imageId` + `startSec` (e `endSec`, sem ele vai até o fim). Corta o trecho. Grátis.
+- `gif`: `imageId`. O take em loop, mudo, num .gif (até 10 s, até 8 MB) que cola no chat, no Fórum e em qualquer rede. Esse não vira peça nova: fica gravado no take, e pedir de novo devolve o mesmo GIF na hora. Grátis.
 - `join`: `imageIds` com 2 a 8 vídeos seus, na ordem do compilado, até 180 s somados. Grátis.
 - `fecho`: `imageId` + `ending` (`marca` é a assinatura da casa, `none` sem vinheta), `watermark`, `musicUrl` (trilha do acervo da casa) e `nameCard` (o personagem se apresenta no fim). Grátis.
 - `render-ref`: `imageId` do take + `refUrl` da folha ou referência que gerou ele. Cobra Sinapses; o mesmo par já renderizado volta de graça.

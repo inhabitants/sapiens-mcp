@@ -20,7 +20,7 @@ Quem escreve o texto é VOCÊ, no plano da pessoa: a casa não gasta token, ent�
 5. `action=set_image stockImageId=<id>` em cada slide de layout com foto. Grátis.
 6. Mande a `url` do editor: ela abre, confere e baixa.
 
-Foto que o banco não cobre: `action=generate_image` gera uma nova pra um slide. `imageModel=flux-3-klein` (FLUX 3 Image Klein) é o barato, 60 Sinapses a foto, texto puro: preço que vale SÓ no slide do carrossel, e essa foto não rende o prêmio de publicar se for publicada sozinha. `nano-banana-2` (Nano Banana 2.1, o padrão) segue o estilo do banco por referência e cobra pelo catálogo (`sapiens_image action=models`). Avise o preço e espere o sim antes.
+Foto que o banco não cobre: `action=generate_image` gera uma nova pra um slide. `imageModel=flux-3-klein` (FLUX 3 Image Klein) é o barato, 60 Sinapses a foto, texto puro: preço que vale SÓ no slide do carrossel, e essa foto não rende o prêmio de publicar se for publicada sozinha. `nano-banana-2` (Nano Banana 3, o padrão) segue o estilo do banco por referência e cobra pelo catálogo (`sapiens_image action=models`). Avise o preço e espere o sim antes.
 
 ## O fluxo com a IA da casa
 
