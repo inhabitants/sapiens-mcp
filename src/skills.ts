@@ -431,7 +431,7 @@ O RENDER não sai deste connector: um agente local no repo da casa produz o mp4.
 
 \`action=generate\` com \`prompt\`, \`model\` e \`aspectRatio\`. \`action=models\` (sem custo, sem login) lista o catálogo vivo com preço atual, resolução máxima e se o modelo aceita referência.
 
-Sem \`model\`, a peça sai no GPT Image 2.5 Flare (\`gpt-image-2-5-flare\`, o padrão da casa): aceita referência, recorta fundo e acerta letra. O Nano Banana 3 (\`nano-banana-2\`) é o segundo, e é ele que você pede quando precisa de edição por área, de 2K ou 4K ou da proporção exata: a linha GPT Image sai só em 1024x1024, 1536x1024 ou 1024x1536, e o \`aspectRatio\` escolhe o mais perto (9:16 vira 2:3).
+Sem \`model\`, a peça sai no GPT Image 2.6 Flare (\`gpt-image-2-6-flare\`, o padrão da casa): aceita referência, recorta fundo e acerta letra. O Nano Banana 3 (\`nano-banana-2\`) é o segundo, e é ele que você pede quando precisa de edição por área, de 2K ou 4K ou da proporção exata: a linha GPT Image sai só em 1024x1024, 1536x1024 ou 1024x1536, e o \`aspectRatio\` escolhe o mais perto (9:16 vira 2:3).
 
 O preço de \`models\` é o do 1K. Sem \`size\`, nano-banana-2, nano-banana-max e a família Krea 2 geram em 2K e somam o adder de 2K: passe \`size: "1K"\` quando o barato importar mais. O que foi debitado de verdade volta em \`custoSinapses\` no retorno do generate; cite esse, não o da lista.
 
@@ -471,7 +471,7 @@ Pra mudar SÓ um pedaço da peça (trocar o objeto da mão, apagar uma placa, p�
 
 Peça que vai virar overlay, sticker, slide ou camada de vídeo nasce recortada: \`action=generate\` com \`transparentBackground: true\`. O próprio motor desenha só o sujeito e devolve PNG com alpha, pelo preço da geração comum, sem passar pelo Remover Fundo pago depois (que adivinha o contorno; aqui quem sabe onde o sujeito acaba é quem desenhou).
 
-- Motor: o que tiver \`supportsTransparentBackground\` em \`action=models\` (hoje a linha GPT Image: 2 Low, 2 High, 2.5 Flare, 2.5 Sunburst, 2.6 Flare e 2.6 Sunburst, e o Nano Banana 3, \`nano-banana-2\`). O padrão da casa (gpt-image-2-5-flare) já faz; fora deles, o motor recusa sem cobrar.
+- Motor: o que tiver \`supportsTransparentBackground\` em \`action=models\` (hoje a linha GPT Image: 2 Low, 2 High, 2.5 Flare, 2.5 Sunburst, 2.6 Flare e 2.6 Sunburst, e o Nano Banana 3, \`nano-banana-2\`). O padrão da casa (gpt-image-2-6-flare) já faz; fora deles, o motor recusa sem cobrar.
 - Sprite de jogo (personagem em vários quadros): no \`nano-banana-2\`, gere primeiro o quadro parado com fundo transparente e passe ELE como referência de cada quadro seguinte (andando, pulando), um pedido por quadro. Descreva a pose de cada quadro com o corpo inteiro (qual perna na frente, os dois pés no ar), senão dois quadros de caminhada saem iguais.
 - O sujeito continua oversized, mas SEM cenário: descreva só o que fica ("a single red ceramic teapot, isolated subject, crisp edges, no shadow"). Chão, parede ou céu escritos no prompt viram fundo pintado.
 - A peça sobe em PNG (não webp) e volta em \`sapiens_gallery\` com \`transparentBackground: true\`. Se o motor devolver fundo chapado, a geração falha e estorna.

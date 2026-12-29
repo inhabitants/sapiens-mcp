@@ -1,6 +1,6 @@
 {
   "name": "sapiens-mcp",
-  "version": "1.134.0",
+  "version": "1.134.1",
   "mcpName": "com.sapiensinteticos/sapiens",
   "description": "MCP server pra operar o Sapiens Sintéticos (sapiensinteticos.com) pelo Claude Code: gerar imagem, escrever artigo, voz, música e mais, na sua conta. Login pelo navegador. mcprush.com-bd2545268b8471cdb213c674",
   "type": "module",
