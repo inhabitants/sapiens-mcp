@@ -21,6 +21,7 @@ A tela é uma FILA: cada peça numa rede é um cartão (rascunho, agendado, envi
 3. Escreva a legenda em BLOCOS: `text` é o corpo, `cta` a chamada, `hashtags` a lista sem #. Cada rede leva o que cabe no limite dela: onde aperta, saem primeiro as hashtags, depois a chamada, e o corpo corta em fim de frase. Rede que precisa de texto próprio (o Threads curto, o LinkedIn mais longo) vai em `legendas: {threads: "..."}`. Texto publicável segue a skill voz-da-casa só se a peça for da casa; peça da pessoa fala na voz DELA.
 4. **Mostre redes, legenda e horário e espere o ok.** Publicar posta de verdade na conta dela.
 5. `action=publicar` com `handle`, `redes`, os blocos e, se for agendar, `agendarPara` em ISO com fuso (mínimo 5 minutos à frente, até um ano). O retorno traz `adaptadas`: diga quais redes receberam menos do que foi escrito.
+   O selo de IA da rede sai LIGADO sozinho (TikTok, Instagram, YouTube, X, Threads, e vídeo no Facebook), ou como a pessoa deixou no cartão da fila. `declaraIA: false` é só pra quando ELA disser que a peça é foto ou gravação real: ele não entra nem sai depois de publicado. O selo é da rede: a legenda não precisa dizer IA.
 6. A casa confere sozinha o que saiu (a cada 10 minutos) e avisa a pessoa no sino, e no Telegram se ela ligou, quando o post sai ou falha. Pra saber na hora, `action=lista` e `action=conferir postId=...` mostram o que cada rede fez, com o link.
 
 ## Conta extra

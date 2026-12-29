@@ -13,7 +13,7 @@ No Claude Code:
 /plugin install sapiens-sinteticos@sapiens-sinteticos
 ```
 
-Precisa do Node.js 18 ou mais novo. Pelo terminal também vai: `claude plugin marketplace add inhabitants/sapiens-mcp` e depois `claude plugin install sapiens-sinteticos@sapiens-sinteticos`.
+Precisa do Node.js 20 ou mais novo. Pelo terminal também vai: `claude plugin marketplace add inhabitants/sapiens-mcp` e depois `claude plugin install sapiens-sinteticos@sapiens-sinteticos`.
 
 ## Sinapse ou a sua chave
 
