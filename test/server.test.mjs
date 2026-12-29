@@ -9,7 +9,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -184,6 +186,51 @@ test("stdio: mensagem acima de 10 MB é lida (vídeo em base64 pra galeria)", as
     assert.ok(res.result && !res.result.isError);
   } finally {
     srv.child.kill();
+  }
+});
+
+test("stdio: tool pedida como task é recusada sem rodar", async () => {
+  const srv = startServer();
+  try {
+    await srv.request(1, "initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "contract-test", version: "0" },
+    });
+    const res = await srv.request(2, "tools/call", {
+      name: "sapiens_skill",
+      arguments: { action: "list" },
+      task: { ttl: 1000 },
+    });
+    assert.equal(res.result, undefined);
+    assert.match(res.error.message, /does not support task creation/);
+  } finally {
+    srv.child.kill();
+  }
+});
+
+test("stdio: a resposta em curso ainda sai quando o cliente fecha a entrada", async () => {
+  const lento = createServer((_req, res) => setTimeout(() => res.end("{}"), 300));
+  await once(lento.listen(0, "127.0.0.1"), "listening");
+  const srv = startServer({
+    CONVEX_URL: `http://127.0.0.1:${lento.address().port}`,
+    SAPIENS_SESSION_TOKEN: "token-de-teste-123456",
+  });
+  try {
+    await srv.request(1, "initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "contract-test", version: "0" },
+    });
+    const resposta = srv.request(2, "tools/call", {
+      name: "sapiens_gallery",
+      arguments: { action: "list" },
+    });
+    srv.child.stdin.end();
+    assert.ok((await resposta).result);
+  } finally {
+    srv.child.kill();
+    lento.close();
   }
 });
 

@@ -229,6 +229,20 @@ test("remoto: com backend fora, tools/call é FAIL-CLOSED (erro claro, sem dispa
   );
 });
 
+test("remoto: tool pedida como task é recusada sem rodar", async () => {
+  const res = await handler(
+    rpc({
+      jsonrpc: "2.0",
+      id: 9,
+      method: "tools/call",
+      params: { name: "sapiens_skill", arguments: { action: "list" }, task: { ttl: 1000 } },
+    }),
+  );
+  const msg = await readRpcResponse(res, 9);
+  assert.equal(msg.result, undefined);
+  assert.match(msg.error.message, /does not support task creation/);
+});
+
 test("remoto: login/logout são bloqueados (sessão vem do bearer)", async () => {
   for (const action of ["login", "logout"]) {
     const res = await handler(

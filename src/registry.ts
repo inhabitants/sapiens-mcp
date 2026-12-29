@@ -480,6 +480,17 @@ const TOOL_ALIASES: Record<string, string> = {
 };
 
 /**
+ * Tool pedida como `task` (resposta adiada) é recusada sem rodar. O SDK 1.x
+ * recusava sozinho; o 2.x ignora o campo e rodaria a tool, que pode cobrar
+ * Sinapse de um cliente que espera outra resposta.
+ */
+export function recusaTask(params: { task?: unknown }): void {
+  if (params.task) {
+    throw new Error("Server does not support task creation (required for tools/call)");
+  }
+}
+
+/**
  * Dispatch de uma tool: valida args no Zod, roda o handler e embrulha o
  * resultado no shape MCP (content + structuredContent; erro vira isError com
  * mensagem legível via describeConvexError). Identidade vem do getSessionToken

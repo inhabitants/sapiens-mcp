@@ -4,21 +4,15 @@
  * borderless build. sapiensinteticos.com
  * Exoesqueleto, não piloto.
  */
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import {
-  CallToolRequestSchema,
-  GetPromptRequestSchema,
-  ListPromptsRequestSchema,
-  ListResourcesRequestSchema,
-  ListToolsRequestSchema,
-  ReadResourceRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { PassThrough } from "node:stream";
 
 import { MCP_VERSION } from "./version.js";
 import {
   buildToolList,
   callTool,
+  recusaTask,
   SAPIENS_INSTRUCTIONS,
   TOOLS,
 } from "./registry.js";
@@ -90,18 +84,18 @@ const server = new Server(
   },
 );
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({
+server.setRequestHandler("tools/list", async () => ({
   tools: buildToolList(getCachedTier()),
 }));
 
 // As skills da casa também como RESOURCE (skill://sapiens/<slug>/SKILL.md).
 // Conteúdo estático do pacote: não exige login, não custa, não toca o backend.
 // Cliente que não lê resources pega o mesmo texto pela tool sapiens_skill.
-server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+server.setRequestHandler("resources/list", async () => ({
   resources: listSkillResources(),
 }));
 
-server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
+server.setRequestHandler("resources/read", async (req) => {
   const found = readSkillResource(req.params.uri);
   if (!found) throw new Error(`Resource desconhecido: ${req.params.uri}`);
   return found;
@@ -111,18 +105,19 @@ server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
 // (/sapiens:<slug> no Claude Code). Mesmo conteúdo, verificado por digest.
 registerSkillsExtension(server);
 
-server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+server.setRequestHandler("prompts/list", async () => ({
   prompts: listPrompts(),
 }));
 
-server.setRequestHandler(GetPromptRequestSchema, async (req) => {
+server.setRequestHandler("prompts/get", async (req) => {
   return getPrompt(
     req.params.name,
     (req.params.arguments ?? {}) as Record<string, string>,
   );
 });
 
-server.setRequestHandler(CallToolRequestSchema, async (req) => {
+server.setRequestHandler("tools/call", async (req) => {
+  recusaTask(req.params);
   const name = req.params.name;
   const args = (req.params.arguments ?? {}) as Record<string, unknown>;
   const t0 = Date.now();
@@ -157,10 +152,15 @@ onTierVisibilityChange(() => {
   server.sendToolListChanged().catch(() => {});
 });
 
+// O SDK 2.x larga a resposta em curso quando a entrada fecha (`echo ... | npx
+// sapiens-mcp`), e a tool já rodou e pode ter cobrado. Lendo por este cano ele
+// não vê o fim da entrada: a resposta sai, e o processo acaba sozinho.
+const entrada = new PassThrough();
+process.stdin.pipe(entrada, { end: false });
 // Sem o teto de 10 MB por mensagem que o SDK 1.32 trouxe: estourar fecha o
 // servidor, e a galeria aceita peça em base64 (um vídeo de 60 MB chega com 80).
 // Quem escreve neste stdin é o cliente da própria pessoa.
-const transport = new StdioServerTransport(process.stdin, process.stdout, {
+const transport = new StdioServerTransport(entrada, process.stdout, {
   maxBufferSize: Infinity,
 });
 await server.connect(transport);

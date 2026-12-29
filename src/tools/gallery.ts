@@ -298,6 +298,14 @@ const MAX_INGEST_IMAGE_BYTES = 12 * 1024 * 1024;
 // Render de vídeo demora mais pra baixar que uma imagem.
 const INGEST_FETCH_TIMEOUT_MS = 120_000;
 
+/**
+ * O fim da mensagem de Timeout do ingest. A frase geral diz que a chamada já cobrou e
+ * que não se repete; a ponte não cobra, e o mesmo arquivo de novo acha a peça pelo
+ * sha256 em vez de duplicar.
+ */
+export const ONDE_CONFERIR_INGEST =
+  "No ingest não há cobrança: o servidor termina de guardar o arquivo em até 8 minutos, e a peça aparece em sapiens_gallery action=list (kind=video pra vídeo). Passado esse tempo sem ela, chame o mesmo ingest de novo: o mesmo arquivo não duplica.";
+
 const EXT_MIME: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -577,17 +585,21 @@ async function ingestPelaPonte(
   }
   const { storageId } = (await subida.json()) as { storageId: string };
   return await semSkillsSeRecusar(ficha, (f) =>
-    convexAction("externalIngestNode:mcpIngestFromStorage", {
-      sessionToken,
-      storageId,
-      mimeType,
-      sourceUrl: sourceKey,
-      // Prova de posse: o servidor confere contra o sha256 do storage antes de
-      // mover ou apagar qualquer byte.
-      contentSha256: sha256,
-      unfiltered: args.unfiltered,
-      ...f,
-    }),
+    convexAction(
+      "externalIngestNode:mcpIngestFromStorage",
+      {
+        sessionToken,
+        storageId,
+        mimeType,
+        sourceUrl: sourceKey,
+        // Prova de posse: o servidor confere contra o sha256 do storage antes de
+        // mover ou apagar qualquer byte.
+        contentSha256: sha256,
+        unfiltered: args.unfiltered,
+        ...f,
+      },
+      { ondeConferir: ONDE_CONFERIR_INGEST },
+    ),
   );
 }
 

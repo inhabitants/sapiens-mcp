@@ -629,6 +629,7 @@ test("runWithClientHint: a pista existe só dentro da chamada", () => {
 // ---------- sapiens_image action=status (a leitura depois do Timeout) ----------
 
 import { mensagemDeTimeout } from "../dist/convexClient.js";
+import { ONDE_CONFERIR_INGEST } from "../dist/tools/gallery.js";
 import {
   imageSchema,
   lerGeracoesRecentes,
@@ -656,6 +657,14 @@ test("mensagemDeTimeout: o generate aponta o status, não o 'status do mesmo too
 
   // Regra da casa: sem travessão na mensagem que o agente lê.
   for (const m of [generica, daImagem, daFicha]) assert.doesNotMatch(m, /—/);
+});
+
+test("mensagemDeTimeout: o ingest diz que não cobra, onde a peça aparece e que repetir não duplica", () => {
+  const doIngest = mensagemDeTimeout("action externalIngestNode:mcpIngestFromStorage", ONDE_CONFERIR_INGEST);
+  assert.match(doIngest, /sapiens_gallery action=list/);
+  assert.match(doIngest, /não há cobrança/);
+  assert.match(doIngest, /o mesmo arquivo não duplica/);
+  assert.doesNotMatch(doIngest, /—|do mesmo tool/);
 });
 
 test("lerGeracoesRecentes: gerando ganha a idade, e passa a presa aos 15 minutos", () => {

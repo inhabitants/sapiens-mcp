@@ -1,6 +1,6 @@
 {
   "name": "sapiens-mcp",
-  "version": "1.133.0",
+  "version": "1.134.0",
   "mcpName": "com.sapiensinteticos/sapiens",
   "description": "MCP server pra operar o Sapiens Sintéticos (sapiensinteticos.com) pelo Claude Code: gerar imagem, escrever artigo, voz, música e mais, na sua conta. Login pelo navegador. mcprush.com-bd2545268b8471cdb213c674",
   "type": "module",
@@ -19,7 +19,7 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "homepage": "https://www.sapiensinteticos.com/conectar-claude",
   "keywords": [
@@ -49,7 +49,7 @@
     "url": "https://github.com/inhabitants/sapiens-mcp/issues"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "convex": "^1.41.0",
     "zod": "^4.6.6"
   },

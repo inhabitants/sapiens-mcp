@@ -75,7 +75,7 @@ function comoNoContrato(campo: any): any {
 }
 
 /** Converter o catálogo leva 10x o que levava no zod 3, e o remoto monta a lista a cada pedido. */
-const prontos = new WeakMap<z.ZodType, Record<string, unknown>>();
+const prontos = new WeakMap<z.ZodType, { type: "object"; [k: string]: unknown }>();
 
 /**
  * O `inputSchema` que o cliente recebe no `tools/list`. É contrato público: sai
@@ -83,10 +83,10 @@ const prontos = new WeakMap<z.ZodType, Record<string, unknown>>();
  * do zod 4 põe `propertyNames` em todo record e o teto de 2^53 em todo inteiro, e
  * deixa de fechar os objetos (`additionalProperties: false`).
  */
-export function inputSchemaDe(schema: z.ZodType): Record<string, unknown> {
+export function inputSchemaDe(schema: z.ZodType): { type: "object"; [k: string]: unknown } {
   let pronto = prontos.get(schema);
   if (!pronto) {
-    pronto = comoNoContrato(z.toJSONSchema(schema, { target: "draft-7", io: "input" })) as Record<string, unknown>;
+    pronto = comoNoContrato(z.toJSONSchema(schema, { target: "draft-7", io: "input" })) as { type: "object"; [k: string]: unknown };
     prontos.set(schema, pronto);
   }
   return pronto;

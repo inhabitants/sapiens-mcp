@@ -1,18 +1,10 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { Server, WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { runWithClientHint } from "./clientIdentity.js";
-import {
-  CallToolRequestSchema,
-  GetPromptRequestSchema,
-  ListPromptsRequestSchema,
-  ListResourcesRequestSchema,
-  ListToolsRequestSchema,
-  ReadResourceRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
 
 import {
   buildToolList,
   callTool,
+  recusaTask,
   SAPIENS_INSTRUCTIONS,
 } from "./registry.js";
 import { getPrompt, listPrompts } from "./prompts.js";
@@ -363,11 +355,12 @@ function carrosselServer(): Server {
     { capabilities: { tools: {} }, instructions: CARROSSEL_INSTRUCTIONS },
   );
 
-  s.setRequestHandler(ListToolsRequestSchema, async () => ({
+  s.setRequestHandler("tools/list", async () => ({
     tools: buildCarrosselToolList(),
   }));
 
-  s.setRequestHandler(CallToolRequestSchema, async (req) => {
+  s.setRequestHandler("tools/call", async (req) => {
+    recusaTask(req.params);
     const name = req.params.name;
     const args = (req.params.arguments ?? {}) as Record<string, unknown>;
     const token = getSessionToken();
@@ -415,11 +408,11 @@ function sapiensServer(): Server {
     },
   );
 
-  s.setRequestHandler(ListToolsRequestSchema, async (_req, extra) => {
+  s.setRequestHandler("tools/list", async (_req, ctx) => {
     // Descoberta anônima (ver anonymousDiscovery): sem bearer não há sessão a
     // resolver, e o getSessionToken cairia no login em disco do host. Quem
     // ainda não logou vê o catálogo de membro.
-    if (!extra.authInfo?.token) {
+    if (!ctx.http?.authInfo?.token) {
       return { tools: buildToolList("user", "remote") };
     }
     const session = await resolveRemoteSession(getSessionToken());
@@ -431,18 +424,18 @@ function sapiensServer(): Server {
     return { tools: buildToolList(tier, "remote") };
   });
 
-  s.setRequestHandler(ListPromptsRequestSchema, async () => ({
+  s.setRequestHandler("prompts/list", async () => ({
     prompts: listPrompts(),
   }));
 
   // Skills da casa como resource, em paridade com o stdio. Conteúdo estático do
   // pacote: sem backend, sem custo, e de propósito FORA do gate de saldo (quem
   // ficou sem Sinapse ainda consegue ler como a casa funciona).
-  s.setRequestHandler(ListResourcesRequestSchema, async () => ({
+  s.setRequestHandler("resources/list", async () => ({
     resources: listSkillResources(),
   }));
 
-  s.setRequestHandler(ReadResourceRequestSchema, async (req) => {
+  s.setRequestHandler("resources/read", async (req) => {
     const found = readSkillResource(req.params.uri);
     if (!found) throw new Error(`Resource desconhecido: ${req.params.uri}`);
     return found;
@@ -451,14 +444,15 @@ function sapiensServer(): Server {
   // Extensão Skills over MCP, em paridade com o stdio (ver index.ts).
   registerSkillsExtension(s);
 
-  s.setRequestHandler(GetPromptRequestSchema, async (req) =>
+  s.setRequestHandler("prompts/get", async (req) =>
     getPrompt(
       req.params.name,
       (req.params.arguments ?? {}) as Record<string, string>,
     ),
   );
 
-  s.setRequestHandler(CallToolRequestSchema, async (req) => {
+  s.setRequestHandler("tools/call", async (req) => {
+    recusaTask(req.params);
     const name = req.params.name;
     const args = (req.params.arguments ?? {}) as Record<string, unknown>;
     const token = getSessionToken();

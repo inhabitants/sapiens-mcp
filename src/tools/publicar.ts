@@ -64,6 +64,12 @@ export const publicarSchema = z.object({
     .record(z.string(), z.string())
     .optional()
     .describe("publicar: legenda própria por rede ({threads: '...'}, ou {'threads@2': '...'} na conta extra), passa por cima dos blocos naquela rede."),
+  declaraIA: z
+    .boolean()
+    .optional()
+    .describe(
+      "publicar: o selo de IA da própria rede (TikTok, Instagram, YouTube, X, Threads, e vídeo no Facebook), em todas as redes deste envio. Ausente = o que a pessoa deixou no cartão da fila; se ela nunca mexeu, LIGADO. Mande false só quando ELA disser que a peça é foto ou gravação real. O selo não entra nem sai depois de publicado.",
+    ),
   agendarPara: z
     .string()
     .optional()
@@ -118,6 +124,7 @@ export async function publicar(args: PublicarArgs): Promise<any> {
         ...(args.cta ? { cta: args.cta } : {}),
         ...(args.hashtags?.length ? { hashtags: args.hashtags } : {}),
         ...(args.legendas && Object.keys(args.legendas).length ? { captions: args.legendas } : {}),
+        ...(args.declaraIA !== undefined ? { declaraIA: args.declaraIA } : {}),
         ...(scheduledAt !== undefined ? { scheduledAt } : {}),
       });
     }

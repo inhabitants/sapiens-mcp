@@ -127,6 +127,14 @@ test("carrossel: com backend fora, tools/call é fail-closed e não fala de sald
   assert.doesNotMatch(msg.result.content[0].text, /saldo|Sinapse/i);
 });
 
+test("carrossel: tool pedida como task é recusada sem rodar", async () => {
+  const params = { name: "search_photos", arguments: { query: "sea" }, task: { ttl: 1000 } };
+  const res = await handler(rpc({ jsonrpc: "2.0", id: 9, method: "tools/call", params }, { auth: true }));
+  const msg = await readRpc(res, 9);
+  assert.equal(msg.result, undefined);
+  assert.match(msg.error.message, /does not support task creation/);
+});
+
 test("carrossel: o endpoint do MCP completo não responde neste handler", async () => {
   const res = await handler(rpc(INIT, { auth: true, url: "http://sapiens.test/api/mcp/mcp" }));
   assert.notEqual(res.status, 200);

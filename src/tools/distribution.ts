@@ -297,7 +297,7 @@ export const distributionSchema = z.object({
     .string()
     .optional()
     .describe(
-      "queue/edit: a CAPA do vídeo, a imagem que o perfil do Instagram mostra no lugar de um quadro qualquer do Reel. Pela API ela só entra na hora de postar: Reel publicado só troca de capa à mão no app, então a capa nasce com a peça. O caminho curto é action=capa, que monta o molde da casa no servidor e já grava na peça: use este campo só quando a capa já existe como arquivo (o molde renderizado na skill thumbnail, --formato reel, 1080x1920, subido com sapiens_gallery action=upload filePath=<o .jpg>). Imagem (jpg, png, webp) num host da casa, e só em peça que leva vídeo; o servidor recusa o resto. Só o Reels do Instagram publica (instagram, instagram-pro, instagram-3..8 e instagram-up*); story e carrossel ignoram. Nas outras redes o campo viaja sem efeito: ponha a capa na MÃE do Bluesky e a teia leva até a filha do Instagram. Em edit, string vazia tira a capa.",
+      "queue/edit: a CAPA do vídeo, a imagem que o perfil do Instagram e o YouTube mostram no lugar de um quadro qualquer do vídeo. Ela só entra na hora de postar: depois, troca à mão no app do Instagram ou no Studio do YouTube, então a capa nasce com a peça. INSTAGRAM: o caminho curto é action=capa, que monta o molde da casa no servidor e já grava na peça: use este campo só quando a capa já existe como arquivo (o molde renderizado na skill thumbnail, --formato reel, 1080x1920, subido com sapiens_gallery action=upload filePath=<o .jpg>). Imagem (jpg, png, webp) num host da casa, e só em peça que leva vídeo; o servidor recusa o resto. Quem publica: o Reels do Instagram (instagram, instagram-pro, instagram-3 em diante e instagram-up*; story e carrossel ignoram) e o YouTube por login (youtube, youtube-2..5). YOUTUBE: a capa segue a forma do vídeo, 16:9 no vídeo deitado (até 3840x2160) e 9:16 no Short; de forma trocada ela não sobe, então a de action=capa (9:16) só serve pro Short. Ela sobe logo depois do vídeo, e se falhar o vídeo fica no ar e a peça avisa pra pôr no Studio. O youtube-up* não leva capa. Nas outras redes o campo viaja sem efeito: ponha a capa na MÃE do Bluesky e a teia leva até as filhas. Em edit, string vazia tira a capa.",
     ),
   capaDestaque: z
     .string()
@@ -878,8 +878,8 @@ export async function distribution(args: DistributionArgs): Promise<any> {
         !r.gravada
           ? "A capa está montada e NÃO está em peça nenhuma: passe esta url em videoCoverUrl no queue (ou no edit)."
           : r.publicaCapa === false
-            ? "A capa está gravada nesta peça, que NÃO é de Instagram: aqui ela só fica guardada. Ela desce pras filhas do Instagram que nascerem DEPOIS pela teia; filha que já está na fila não recebe, e pede action=capa com o itemId dela."
-            : "A capa está gravada na peça e sai junto com o Reel.",
+            ? "A capa está gravada nesta peça, mas NÃO vai ao ar por ela (o canal não publica capa, ou a peça já foi postada): aqui ela só fica guardada. Ela desce pras filhas do Instagram e do YouTube que nascerem DEPOIS pela teia; filha que já está na fila não recebe, e pede action=capa com o itemId dela."
+            : "A capa está gravada na peça e sai junto com o vídeo. No YouTube, esta capa 9:16 só sobe em Short: vídeo deitado pede uma 16:9 em videoCoverUrl.",
         "ABRA a imagem e olhe antes de seguir: o sujeito tem que estar legível acima do título, e o título não pode cobrir o rosto. Fora do lugar, chame de novo com outro capaFrameAt, capaFoco ou capaEncaixe: a capa nova substitui a anterior na peça.",
         r.corpos?.titulo === 60 || r.corpos?.destaque === 60
           ? "Uma das linhas caiu no corpo mínimo (60): está comprida demais pro molde. Encurte pra 2 a 4 palavras."
